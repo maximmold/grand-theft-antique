@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0",
+  "vehicles": [
+    {
+      "id": "vw_bus_65_kombi",
+      "name": "'65 Split-Window Kombi (\"Turquoise Titan\")",
+      "make": "Volkswagen",
+      "era": 1965,
+      "category": "vw_bus",
+      "is_air_cooled_vw": true,
+      "barn_find": false,
+      "starter_vehicle": true,
+      "paint_scheme": "Turquoise & lotus White Two-Tone",
+      "top_speed_mph": 58,
+      "acceleration": 4.2,
+      "handling": 6.5,
+      "cargo_slots": {
+        "small": 4,
+        "medium": 4,
+        "large_roof_rack": 3
+      },
+      "dad_charm_bonus": 15,
+      "quirk": "Full-length chrome roof rack with bungee-cord cargo wobble physics."
+    },
+    {
+      "id": "vw_bug_63_ragtop",
+      "name": "'63 Sunroof Bug (\"Little Pea\")",
+      "make": "Volkswagen",
+      "era": 1963,
+      "category": "vw_bug",
+      "is_air_cooled_vw": true,
+      "barn_find": false,
+      "starter_vehicle": false,
+      "paint_scheme": "Beryl Green Pastel",
+      "top_speed_mph": 66,
+      "acceleration": 6.4,
+      "handling": 9.2,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 0,
+        "large_roof_rack": 1
+      },
+      "dad_charm_bonus": 12,
+      "quirk": "Squeezes effortlessly through narrow flea-market aisles and backyard gates."
+    },
+    {
+      "id": "vw_bug_67_chrome",
+      "name": "'67 Chrome-Bumper Bug (\"Cherry Bomb\")",
+      "make": "Volkswagen",
+      "era": 1967,
+      "category": "vw_bug",
+      "is_air_cooled_vw": true,
+      "barn_find": false,
+      "starter_vehicle": false,
+      "paint_scheme": "Ruby Red with Chrome Bumpers",
+      "top_speed_mph": 74,
+      "acceleration": 7.5,
+      "handling": 8.8,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 1,
+        "large_roof_rack": 1
+      },
+      "dad_charm_bonus": 14,
+      "quirk": "Upgraded 1500cc dual-carb air-cooled flat-four for brisk uphill HOA getaways."
+    },
+    {
+      "id": "vw_super_beetle_71",
+      "name": "'71 Super Beetle Convertible",
+      "make": "Volkswagen",
+      "era": 1971,
+      "category": "vw_bug",
+      "is_air_cooled_vw": true,
+      "barn_find": true,
+      "starter_vehicle": false,
+      "paint_scheme": "Shantung Yellow with Cream Soft-Top",
+      "top_speed_mph": 72,
+      "acceleration": 6.8,
+      "handling": 8.5,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 1,
+        "tall_open_top": 1
+      },
+      "dad_charm_bonus": 18,
+      "quirk": "Fold the soft-top down to haul upright grandfather clocks sticking out of the back seat."
+    },
+    {
+      "id": "vw_baja_bug_73",
+      "name": "'73 Baja Bug (\"Desert Picker\")",
+      "make": "Volkswagen",
+      "era": 1973,
+      "category": "vw_bug",
+      "is_air_cooled_vw": true,
+      "barn_find": true,
+      "starter_vehicle": false,
+      "paint_scheme": "Sunburst Orange & Matte Baja Fenders",
+      "top_speed_mph": 70,
+      "acceleration": 7.8,
+      "handling": 8.4,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 0,
+        "large_roof_rack": 1
+      },
+      "dad_charm_bonus": 10,
+      "quirk": "Long-travel off-road suspension cuts straight across county fairground mud and estate lawns."
+    },
+    {
+      "id": "vw_bus_62_samba",
+      "name": "'62 23-Window Samba Bus (\"The Holy Grail\")",
+      "make": "Volkswagen",
+      "era": 1962,
+      "category": "vw_bus",
+      "is_air_cooled_vw": true,
+      "barn_find": true,
+      "starter_vehicle": false,
+      "paint_scheme": "Sealing Wax Red & Beige Grey",
+      "top_speed_mph": 56,
+      "acceleration": 4.0,
+      "handling": 6.2,
+      "cargo_slots": {
+        "small": 5,
+        "medium": 4,
+        "large_roof_rack": 2
+      },
+      "dad_charm_bonus": 30,
+      "quirk": "23 skylight windows and flip-up safari windshields command instant respect from rival collectors."
+    },
+    {
+      "id": "vw_pickup_66_singlecab",
+      "name": "'66 VW Single-Cab Pickup (\"Das Hauler\")",
+      "make": "Volkswagen",
+      "era": 1966,
+      "category": "vw_bus",
+      "is_air_cooled_vw": true,
+      "barn_find": true,
+      "starter_vehicle": false,
+      "paint_scheme": "Dove Blue Utility Patina",
+      "top_speed_mph": 57,
+      "acceleration": 4.4,
+      "handling": 6.0,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 2,
+        "oversized_flatbed": 2
+      },
+      "dad_charm_bonus": 16,
+      "quirk": "Drop-side flatbed engineered for vintage jukeboxes, pinball machines, and clawfoot tubs."
+    },
+    {
+      "id": "vw_bus_74_westy",
+      "name": "'74 Bay-Window Westy Camper (\"Early Bird\")",
+      "make": "Volkswagen",
+      "era": 1974,
+      "category": "vw_bus",
+      "is_air_cooled_vw": true,
+      "barn_find": false,
+      "starter_vehicle": false,
+      "paint_scheme": "Pastel Coral & White Pop-Top",
+      "top_speed_mph": 62,
+      "acceleration": 4.8,
+      "handling": 6.6,
+      "cargo_slots": {
+        "small": 4,
+        "medium": 3,
+        "large_roof_rack": 1
+      },
+      "dad_charm_bonus": 20,
+      "quirk": "Pop-top camper bunk lets Pappy sleep outside next-day estate sales for guaranteed #1 line ticket."
+    },
+    {
+      "id": "estate_wagon_78",
+      "name": "'78 Wood-Panel Station Wagon",
+      "make": "San Patina Motors",
+      "era": 1978,
+      "category": "classic_wagon",
+      "is_air_cooled_vw": false,
+      "barn_find": false,
+      "starter_vehicle": false,
+      "paint_scheme": "Harvest Gold & Faux Walnut Trim",
+      "top_speed_mph": 68,
+      "acceleration": 5.2,
+      "handling": 5.4,
+      "cargo_slots": {
+        "small": 4,
+        "medium": 3,
+        "large_roof_rack": 2
+      },
+      "dad_charm_bonus": 10,
+      "quirk": "Cushy boat-like suspension cushions fragile porcelain over speed bumps."
+    },
+    {
+      "id": "golf_cart_72v",
+      "name": "Souped-Up 72V Golf Cart (\"Whisper\")",
+      "make": "Fairway Custom",
+      "era": 1984,
+      "category": "stealth_cart",
+      "is_air_cooled_vw": false,
+      "barn_find": false,
+      "starter_vehicle": false,
+      "paint_scheme": "Forest Green & Cream Canopy",
+      "top_speed_mph": 34,
+      "acceleration": 8.5,
+      "handling": 9.6,
+      "cargo_slots": {
+        "small": 2,
+        "medium": 1,
+        "large_roof_rack": 0
+      },
+      "dad_charm_bonus": 8,
+      "quirk": "Whisper-quiet electric motor allowed on pedestrian flea-market walkways and country-club paths."
+    }
+  ]
+}
