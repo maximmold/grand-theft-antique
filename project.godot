@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Grand Theft Antique"
 config/description="A comedic, zero-gore open-world antique heist, vintage air-cooled VW Bug/Bus getaway, and antique shop empire game starring Pappy."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 
@@ -21,11 +21,14 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 GameManager="*res://scripts/core/game_manager.gd"
 HeatManager="*res://scripts/core/heat_manager.gd"
 EconomyManager="*res://scripts/core/economy_manager.gd"
+HomesteadManager="*res://scripts/core/homestead_manager.gd"
+CavernManager="*res://scripts/core/cavern_manager.gd"
+SoundFX="*res://scripts/audio/sound_fx.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
+window/size/viewport_width=1600
+window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 
 [rendering]

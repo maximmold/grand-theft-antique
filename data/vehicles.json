@@ -210,6 +210,27 @@
       },
       "dad_charm_bonus": 8,
       "quirk": "Whisper-quiet electric motor allowed on pedestrian flea-market walkways and country-club paths."
+    },
+    {
+      "id": "vw_bug_55_oval",
+      "name": "'55 Oval-Window Cave Bug (\"Subterranean Legend\")",
+      "make": "Volkswagen",
+      "era": 1955,
+      "category": "vw_bug",
+      "is_air_cooled_vw": true,
+      "barn_find": true,
+      "starter_vehicle": false,
+      "paint_scheme": "Cavern Sand & Patina Chrome",
+      "top_speed_mph": 76,
+      "acceleration": 8.0,
+      "handling": 9.4,
+      "cargo_slots": {
+        "small": 3,
+        "medium": 1,
+        "large_roof_rack": 1
+      },
+      "dad_charm_bonus": 28,
+      "quirk": "Legendary 1955 Oval-Window Beetle hidden for decades inside Whispering Hollow Cavern—fires up on the first crank!"
     }
   ]
 }

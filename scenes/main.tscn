@@ -1,23 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://c7pappygtamain"]
 
-[sub_resource type="GDScript" id="GDScript_main"]
-script/source = "extends Node3D
-
-func _ready() -> void:
-	var active_vw := GameManager.get_active_vehicle()
-	print('=== GRAND THEFT ANTIQUE: SAN PATINA VERTICAL SLICE ===')
-	print('Starring: %s (%s)' % [GameManager.protagonist_name, GameManager.signature_hat])
-	print('Active Getaway Ride: %s [%s]' % [
-		active_vw.get('name', '65 Split-Window Kombi'),
-		active_vw.get('paint_scheme', 'Turquoise & Lotus White')
-	])
-	print('Air-Cooled VW Fleet Available: %d models' % GameManager.get_air_cooled_vw_vehicles().size())
-
-	# Simulate vertical-slice appraisal & heist pickup of the 1958 Starburst Clock
-	if EconomyManager.acquire_antique('atomic_starburst_clock_1958', 45, 0.95):
-		print('Heist Target Secured: 1958 Atomic Brass & Teak Starburst Wall Clock strapped to VW roof rack!')
-	HeatManager.add_etiquette_violation(2, 'Double-parked the 1965 Split-Window VW Bus in the Estate Sale VIP driveway')
-"
+[ext_resource type="Script" path="res://scripts/world/san_patina_world.gd" id="1_world"]
 
 [node name="SanPatinaMain" type="Node3D"]
-script = SubResource("GDScript_main")
+script = ExtResource("1_world")
