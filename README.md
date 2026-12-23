@@ -66,6 +66,7 @@ Godot 4.3+ runs natively on **macOS (M1/M2/M3/M4 Apple Silicon and Intel)** with
 * **8 Drivable Air-Cooled VW Bugs & Buses:** `'65 Split-Window Kombi ("Turquoise Titan")` on your farmhouse gravel drive, `'71 Super Beetle Convertible` outside your timber barn, legendary `'55 Oval-Window Cave Bug` inside Whispering Hollow Cavern, plus `'67 Chrome-Bumper Bug`, `'74 Bay-Window Westy Camper`, `'63 Sunroof Bug`, `'73 Baja Bug`, and `'62 23-Window Samba Bus` in town!
 * **Estate Sale Heist (NE Corner):** Appraise & snag the *1958 Atomic Brass Starburst Clock*, *1952 Cream Leather Lockbox*, *Tiffany Dragonfly Lamp*, *1895 Grandfather Clock*, and *1961 Porcelain VW Dealership Sign*—and watch them strap physically onto your VW roof rack!
 * **Comedic HOA Golf Cart Pursuit & Pay 'n' Patina (NW Corner):** Evade patrolling HOA security carts with flashing amber beacons, distract them with **Glazed Donut Boxes**, freeze them with **Dad-Story Filibusters**, or cruise through **Pay 'n' Patina** for a fresh vintage VW paint job that wipes all Polite Heat stars.
+* **Stylized GTA Comic-Ink Visuals & Full Animations:** Sculpted curved VW Bug & Microbus silhouettes with translucent cabins & seated Pappy behind the wheel, articulated skeletal animations for Pappy (walk, power-walk, crouched sneak, antique cradling, cave lantern hold, storytelling gestures, look-at, and floppy Santa hat inertia), steering/spinning whitewall wheels with torsion-bar suspension & exhaust puffs, animated HOA guards waving citation clipboards, comic-ink cel shaders & outlines, ACES golden-hour lighting with SSAO/bloom, flowing water & waterfall shaders, wind-swaying foliage, and instanced meadows.
 * **Pappy's Antiques, Farm Stand, Workbench & Living Museum (SW Corner / `[M]`):** Bank your haul, sell fresh produce & licensed medical harvests, **Restore**, **Sell**, or **Curate** antiques in the museum, and redeem **Homestead Points** or cash for Pappy's 4 RPG stats.
 
 ### Controls
@@ -82,6 +83,7 @@ Godot 4.3+ runs natively on **macOS (M1/M2/M3/M4 Apple Silicon and Intel)** with
 | Honk Vintage VW Horn | `H` or `Space` |
 | Switch Satirical In-Car Radio Station | `Tab` |
 | Open Pappy's Homestead, Farm Stand, Shop & Museum Menu | `M` |
+| Toggle Graphics Preset (High SSAO/Bloom vs Mac Balanced) | `F3` |
 | Orbit 3D Camera | Click & Drag Mouse / Trackpad |
 
 ---

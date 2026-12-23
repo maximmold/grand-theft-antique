@@ -18,8 +18,8 @@ var _time: float = 0.0
 func _ready() -> void:
 	add_to_group("chore_stations")
 	var ring_col := Color(0.35, 0.85, 1.0) if is_farmhouse_rest_spot else Color(0.45, 0.95, 0.48)
-	var mat := MeshFactory.make_mat(ring_col, 0.25, 0.0, ring_col, 1.1)
-	_beacon = MeshFactory.add_cyl(self, 0.72, 0.72, 0.06, Vector3(0.0, 0.05, 0.0), mat)
+	var mat := MaterialLibrary.make_toon(ring_col, 0.22, 0.10, false, 0.0, "grain", 1.0, 0.0, 0.3, ring_col, 1.45)
+	_beacon = MeshFactory.add_torus(self, 0.60, 0.72, Vector3(0.0, 0.08, 0.0), mat)
 
 	_label = Label3D.new()
 	_label.font_size = 30
@@ -36,7 +36,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _beacon != null and _beacon.visible:
-		_beacon.position.y = 0.06 + sin(_time * 3.0) * 0.03
+		_beacon.position.y = 0.08 + sin(_time * 3.0) * 0.035
+		var s := 1.0 + sin(_time * 2.6) * 0.06
+		_beacon.scale = Vector3(s, 1.0, s)
 
 
 func is_done_today() -> bool:

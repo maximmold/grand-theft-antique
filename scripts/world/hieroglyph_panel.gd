@@ -27,11 +27,14 @@ func _process(delta: float) -> void:
 
 
 func _build_carved_stone_panel() -> void:
-	var stone_mat := MeshFactory.make_mat(Color(0.32, 0.27, 0.22), 0.94)
-	var glyph_mat := MeshFactory.make_mat(Color(0.95, 0.72, 0.22), 0.35, 0.15, Color(0.96, 0.68, 0.16), 1.45)
+	var stone_mat := MaterialLibrary.make_surface("stone", Color(0.32, 0.27, 0.22), 0.94, 0.0, 0.65, 0.85)
+	var glyph_mat := MaterialLibrary.make_toon(Color(0.96, 0.74, 0.22), 0.28, 0.25, true, 0.008, "grain", 3.0, 0.06, 0.45, Color(0.98, 0.70, 0.16), 1.65)
 
-	# Carved monolithic cave stone slab
+	# Carved monolithic cave stone slab with sculpted boulder base & framing stones
 	MeshFactory.add_box(self, Vector3(3.2, 2.8, 0.55), Vector3(0.0, 1.5, 0.0), stone_mat)
+	MeshFactory.add_boulder(self, 0.85, Vector3(1.1, 0.75, 0.9), Vector3(-1.75, 0.45, 0.10), stone_mat, 19)
+	MeshFactory.add_boulder(self, 0.85, Vector3(1.1, 0.75, 0.9), Vector3(1.75, 0.45, 0.10), stone_mat, 27)
+	MeshFactory.add_boulder(self, 0.95, Vector3(2.1, 0.55, 0.8), Vector3(0.0, 2.95, 0.0), stone_mat, 33)
 
 	var data: Dictionary = CavernManager.clues_by_id.get(clue_id, {})
 	var sym: String = data.get("symbol_type", "three_peaks")

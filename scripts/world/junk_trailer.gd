@@ -45,12 +45,12 @@ func _ready() -> void:
 
 
 func _build_packed_trailer_mesh() -> void:
-	var steel_mat := MeshFactory.make_mat(Color(0.32, 0.34, 0.36), 0.72, 0.45)
-	var wood_mat := MeshFactory.make_mat(Color(0.52, 0.36, 0.20), 0.88)
-	var crate_mat := MeshFactory.make_mat(Color(0.66, 0.50, 0.30), 0.90)
-	var tire_mat := MeshFactory.make_mat(Color(0.11, 0.11, 0.12), 0.92)
-	var tarp_mat := MeshFactory.make_mat(Color(0.20, 0.42, 0.62), 0.86)
-	var chrome_mat := MeshFactory.make_mat(Color(0.85, 0.88, 0.90), 0.20, 0.88)
+	var steel_mat := MaterialLibrary.make_toon(Color(0.32, 0.34, 0.36), 0.62, 0.55, true, 0.009)
+	var wood_mat := MaterialLibrary.make_surface("wood", Color(0.52, 0.36, 0.20), 0.88, 0.0, 0.85, 0.65)
+	var crate_mat := MaterialLibrary.make_surface("wood", Color(0.68, 0.52, 0.32), 0.88, 0.0, 0.95, 0.55)
+	var tire_mat := MaterialLibrary.make_toon(Color(0.11, 0.11, 0.12), 0.90, 0.0, true, 0.008)
+	var tarp_mat := MaterialLibrary.make_toon(Color(0.20, 0.44, 0.66), 0.84, 0.0, true, 0.010, "fabric", 4.5, 0.08)
+	var chrome_mat := MaterialLibrary.make_toon(Color(0.88, 0.90, 0.92), 0.16, 0.90, false)
 
 	# Static collider so vehicles bump around the trailer
 	var body := StaticBody3D.new()
@@ -70,17 +70,18 @@ func _build_packed_trailer_mesh() -> void:
 	MeshFactory.add_box(self, Vector3(2.55, 0.86, 0.12), Vector3(0.0, 1.12, 2.66), wood_mat)
 	MeshFactory.add_box(self, Vector3(2.55, 0.86, 0.12), Vector3(0.0, 1.12, -2.66), wood_mat)
 
-	# Tandem trailer wheels
+	# Tandem trailer wheels with torus treads & chrome hubs
 	for x_w in [-1.32, 1.32]:
 		for z_w in [-0.55, 0.55]:
-			MeshFactory.add_cyl(self, 0.36, 0.36, 0.22, Vector3(x_w, 0.36, z_w), tire_mat, Vector3(0.0, 0.0, 90.0))
+			MeshFactory.add_torus(self, 0.18, 0.36, Vector3(x_w, 0.36, z_w), tire_mat, Vector3(0.0, 0.0, 90.0))
+			MeshFactory.add_cyl(self, 0.18, 0.18, 0.24, Vector3(x_w, 0.36, z_w), chrome_mat, Vector3(0.0, 0.0, 90.0), "", 16)
 
-	# Overflowing pile of antique stuff, crates, lamps, chairs, and spare VW parts!
+	# Overflowing pile of antique stuff, crates, lamps, draped blue tarp, and spare VW parts!
 	MeshFactory.add_box(self, Vector3(1.1, 0.95, 1.2), Vector3(-0.45, 1.18, -1.5), crate_mat, Vector3(0.0, 8.0, 0.0))
 	MeshFactory.add_box(self, Vector3(0.95, 1.15, 1.1), Vector3(0.50, 1.28, -0.8), wood_mat, Vector3(0.0, -12.0, 4.0))
-	MeshFactory.add_box(self, Vector3(1.5, 0.80, 1.5), Vector3(0.0, 1.10, 0.9), tarp_mat, Vector3(4.0, 5.0, -3.0))
-	MeshFactory.add_cyl(self, 0.36, 0.36, 0.20, Vector3(0.75, 1.55, 1.8), tire_mat, Vector3(20.0, 0.0, 75.0))
-	MeshFactory.add_cyl(self, 0.24, 0.24, 0.05, Vector3(-0.75, 1.65, 1.9), chrome_mat, Vector3(70.0, 12.0, 0.0))
+	MeshFactory.add_sphere(self, 0.88, Vector3(0.0, 1.15, 0.95), tarp_mat, Vector3(1.08, 0.70, 1.15), "", 14, 10)
+	MeshFactory.add_torus(self, 0.18, 0.36, Vector3(0.75, 1.55, 1.8), tire_mat, Vector3(20.0, 0.0, 75.0))
+	MeshFactory.add_sphere(self, 0.24, Vector3(-0.75, 1.65, 1.9), chrome_mat, Vector3(1.0, 1.0, 0.28))
 
 	# Iconic visible antiques peeking right out of the trailer!
 	var lamp := MeshFactory.build_antique_mesh("tiffany_dragonfly_lamp_1912")
