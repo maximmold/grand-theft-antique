@@ -349,6 +349,23 @@ static func build_antique_mesh(antique_id: String) -> Node3D:
 			add_cyl(root, 0.52, 0.52, 0.10, Vector3(0.0, 0.58, 0.0), vw_blue_mat, Vector3(90.0, 0.0, 0.0))
 			add_cyl(root, 0.42, 0.42, 0.12, Vector3(0.0, 0.58, 0.0), cream_mat, Vector3(90.0, 0.0, 0.0))
 			add_cyl(root, 0.32, 0.32, 0.13, Vector3(0.0, 0.58, 0.0), vw_blue_mat, Vector3(90.0, 0.0, 0.0))
+		"brass_miners_lantern_1888":
+			var flame_mat := make_mat(Color(1.0, 0.88, 0.36), 0.1, 0.0, Color(1.0, 0.78, 0.20), 2.2)
+			add_cyl(root, 0.22, 0.26, 0.18, Vector3(0.0, 0.10, 0.0), brass_mat)
+			add_cyl(root, 0.16, 0.16, 0.36, Vector3(0.0, 0.36, 0.0), flame_mat)
+			add_cyl(root, 0.10, 0.24, 0.16, Vector3(0.0, 0.62, 0.0), brass_mat)
+		"blue_ridge_amethyst_geode":
+			var crystal_mat := make_mat(Color(0.54, 0.26, 0.88), 0.18, 0.15, Color(0.45, 0.22, 0.82), 1.1)
+			var stone_mat := make_mat(Color(0.32, 0.30, 0.28), 0.90)
+			add_sphere(root, 0.34, Vector3(0.0, 0.32, 0.0), stone_mat, Vector3(1.1, 0.85, 0.9))
+			add_cyl(root, 0.04, 0.12, 0.44, Vector3(-0.10, 0.56, 0.0), crystal_mat, Vector3(0.0, 0.0, 18.0))
+			add_cyl(root, 0.04, 0.13, 0.52, Vector3(0.06, 0.60, 0.05), teal_glass_mat, Vector3(-12.0, 0.0, -14.0))
+			add_cyl(root, 0.03, 0.10, 0.38, Vector3(0.16, 0.50, -0.06), crystal_mat, Vector3(14.0, 0.0, -24.0))
+		"ceremonial_star_tapestry":
+			var cloth_mat := make_mat(Color(0.78, 0.36, 0.20), 0.86)
+			add_box(root, Vector3(0.82, 0.92, 0.06), Vector3(0.0, 0.52, 0.0), cloth_mat)
+			add_box(root, Vector3(0.56, 0.56, 0.08), Vector3(0.0, 0.52, 0.0), teal_glass_mat, Vector3(0.0, 0.0, 45.0))
+			add_cyl(root, 0.18, 0.18, 0.09, Vector3(0.0, 0.52, 0.0), brass_mat, Vector3(90.0, 0.0, 0.0))
 		_:
 			add_box(root, Vector3(0.45, 0.45, 0.45), Vector3(0.0, 0.25, 0.0), brass_mat)
 

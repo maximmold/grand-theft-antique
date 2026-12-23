@@ -43,6 +43,7 @@ func _ready() -> void:
 	EconomyManager.balance_changed.connect(func(_b: int) -> void: _refresh_top_right(); _refresh_shop_modal())
 	EconomyManager.inventory_changed.connect(func() -> void: _refresh_top_right(); _refresh_shop_modal())
 	HomesteadManager.homestead_changed.connect(func() -> void: _refresh_top_right(); _refresh_shop_modal())
+	CavernManager.mystery_updated.connect(func() -> void: _refresh_top_right(); _refresh_shop_modal())
 	GameManager.stat_upgraded.connect(func(_s: String, _l: int) -> void: _refresh_shop_modal())
 	GameManager.toast_message.connect(_show_toast)
 	HeatManager.polite_heat_changed.connect(_on_heat_changed)
@@ -73,12 +74,15 @@ func _process(delta: float) -> void:
 
 
 func update_runtime_telemetry(pappy: PappyController, active_vehicle: VintageVWController) -> void:
-	# Mission objective tracker (Homestead + Town Estate Sale loop)
+	# Mission objective tracker (Homestead + Secret Cavern Mystery + Town Estate Sale loop)
 	var lines: Array[String] = []
-	lines.append("[1] Homestead Chores, Garden & Trailer ([E]) — %d Pts earned!" % HomesteadManager.homestead_points)
-	lines.append("[2] Drive '65 VW Bus or Barn Bug EAST into San Patina ([E])" if active_vehicle == null and GameManager.unbanked_loot.is_empty() and EconomyManager.shop_inventory.is_empty() else "[✓] Vintage Air-Cooled VW Fleet Rolling")
-	lines.append("[3] Grab Estate Sale antiques (NE) & haul to Pappy's Shop (SW) — Loot: %d" % GameManager.unbanked_loot.size())
-	lines.append("[4] Press [M] for Farm Stand, Restore/Museum & Skill Upgrades  |  [T] Chill Tea (%d)" % HomesteadManager.chill_tea_charges)
+	lines.append("[1] Homestead Chores, Garden & Trailer ([E]) — %d Pts" % HomesteadManager.homestead_points)
+	lines.append("[2] Secret Cave North of Homestead: Clues %d/4 — %s" % [
+		CavernManager.decoded_clue_ids.size(),
+		CavernManager.get_latest_hint(),
+	])
+	lines.append("[3] Drive Vintage VW EAST to San Patina Estate Sale (NE) -> Shop (SW)")
+	lines.append("[4] Press [M] for Clue Journal, Farm Stand, Shop & Upgrades  |  [T] Chill Tea (%d)" % HomesteadManager.chill_tea_charges)
 	_mission_label.text = "\n".join(lines)
 
 	# Context prompt
@@ -473,6 +477,34 @@ func _refresh_shop_modal() -> void:
 			btns.add_child(mbtn)
 
 			_shop_items_box.add_child(card)
+
+	# Ancient Hieroglyphics Clue Journal (Whispering Hollow Cavern Mystery)
+	var clue_header := Label.new()
+	clue_header.text = "ANCIENT HIEROGLYPHICS CLUE JOURNAL (%d/%d DECODED)" % [
+		CavernManager.decoded_clue_ids.size(),
+		CavernManager.clues_ordered.size(),
+	]
+	clue_header.add_theme_font_size_override("font_size", 15)
+	clue_header.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30))
+	_shop_items_box.add_child(clue_header)
+
+	for clue: Dictionary in CavernManager.clues_ordered:
+		var cid: String = clue["id"]
+		var decoded := CavernManager.is_clue_decoded(cid)
+		var ccard := _make_dark_panel(
+			Color(0.14, 0.13, 0.10, 0.95) if decoded else Color(0.10, 0.11, 0.13, 0.85),
+			Color(0.92, 0.72, 0.24) if decoded else Color(0.28, 0.30, 0.34)
+		)
+		var clbl := Label.new()
+		clbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		clbl.add_theme_font_size_override("font_size", 13)
+		if decoded:
+			clbl.text = "✓ %s\n\"%s\"\nHint: %s" % [clue["title"], clue["inscription"], clue["next_hint"]]
+		else:
+			clbl.text = "🔒 Clue #%d — Undiscovered (%s in Whispering Hollow Cavern)" % [int(clue["order"]), clue["chamber"]]
+			clbl.add_theme_color_override("font_color", Color(0.62, 0.64, 0.68))
+		ccard.add_child(clbl)
+		_shop_items_box.add_child(ccard)
 
 	# Right Column: Homestead Farm Stand, Chill Tea & Living Museum
 	var farm_title := Label.new()

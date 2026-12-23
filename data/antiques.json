@@ -65,6 +65,45 @@
       "museum_prestige_per_day": 55,
       "story_item": false,
       "pappy_note": "Belongs right over the entrance to Pappy's Vintage Air-Cooled VW Hall."
+    },
+    {
+      "id": "brass_miners_lantern_1888",
+      "name": "1888 Solid Brass Appalachian Cave Lantern",
+      "era": "Late 19th Century",
+      "size": "small",
+      "fragility": 0.35,
+      "estate_asking_price": 0,
+      "raw_appraised_value": 900,
+      "restored_value": 2800,
+      "museum_prestige_per_day": 45,
+      "story_item": false,
+      "pappy_note": "Heavy hand-soldered brass hood—still burns bright after a century underground!"
+    },
+    {
+      "id": "blue_ridge_amethyst_geode",
+      "name": "Cathedral Turquoise & Amethyst Cavern Geode",
+      "era": "Natural Heritage",
+      "size": "medium",
+      "fragility": 0.5,
+      "estate_asking_price": 0,
+      "raw_appraised_value": 1200,
+      "restored_value": 3600,
+      "museum_prestige_per_day": 65,
+      "story_item": false,
+      "pappy_note": "A museum showstopper—just wait 'til folks in San Patina see this crystal cluster."
+    },
+    {
+      "id": "ceremonial_star_tapestry",
+      "name": "Whispering Valley Woven Star-Peace Tapestry (Gift of Elder Tala)",
+      "era": "Living Indigenous Heritage",
+      "size": "medium",
+      "fragility": 0.15,
+      "estate_asking_price": 0,
+      "raw_appraised_value": 3500,
+      "restored_value": 7500,
+      "museum_prestige_per_day": 120,
+      "story_item": true,
+      "pappy_note": "Gifted in friendship by the Keepers of the Whispering Valley—belongs in Pappy's Museum forever."
     }
   ]
 }

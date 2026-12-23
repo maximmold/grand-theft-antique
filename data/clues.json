@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "clues": [
+    {
+      "id": "glyph_1_three_peaks",
+      "order": 1,
+      "symbol_type": "three_peaks",
+      "title": "I. The Sun & Three Peaks Glyph",
+      "chamber": "Entrance Chamber",
+      "points_reward": 30,
+      "inscription": "Before the roads of iron came, the People of the Whispering Valley kept the mountain hearth alive.",
+      "next_hint": "Where the underground river bends beneath the turquoise crystals, seek the carved Water Serpent."
+    },
+    {
+      "id": "glyph_2_water_serpent",
+      "order": 2,
+      "symbol_type": "water_serpent",
+      "title": "II. The Water Serpent & Corn Glyph",
+      "chamber": "Crystal River Crossing",
+      "points_reward": 35,
+      "inscription": "Our hidden valley feeds on mountain springs and heirloom corn—unchanged for five hundred autumns.",
+      "next_hint": "Cross the timber bridge and follow the amber torches east to the Chamber of the Starburst Sky."
+    },
+    {
+      "id": "glyph_3_starburst_bear",
+      "order": 3,
+      "symbol_type": "starburst_bear",
+      "title": "III. The Starburst Sky & Bear Paw Glyph",
+      "chamber": "Chamber of the Starburst Sky",
+      "points_reward": 40,
+      "inscription": "Walk softly as the mountain bear; only those who honor old craft without greed may pass the stone.",
+      "next_hint": "Beyond the dusty iron beetle forgotten in the side grotto, the Great Owl guards the Sun-Stone Archway."
+    },
+    {
+      "id": "glyph_4_great_owl",
+      "order": 4,
+      "symbol_type": "great_owl",
+      "title": "IV. The Great Owl & Living Flame Glyph",
+      "chamber": "Grotto of the Great Owl",
+      "points_reward": 50,
+      "inscription": "Four ancient signs now shine as one. The Sun-Stone Seal opens to our living mountain sanctuary!",
+      "next_hint": "Step through the glowing Sun-Stone Archway ahead to meet Elder Tala & the Keepers of the Whispering Valley!"
+    }
+  ]
+}

@@ -120,6 +120,16 @@ Tucked along a wooded country road just west of San Patina on a cleared ~4.8-acr
 * **Detached Timber Barn & VW Workshop:** Houses a classic barn-find VW Beetle project, hay bales, and Pappy's wrenching bench.
 * **Storage Trailer Full of Stuff:** A long parked utility/box trailer near the barn overflowing with vintage lamps, antique chairs, wooden crates, and spare VW hubcaps—Pappy can **rummage the trailer daily** for surprise antiques, cash, and vintage parts.
 
+### Secret Cave Level & Ancient Mystery: Whispering Hollow Cavern
+Hidden in the rocky wooded hillside just north of Pappy's Homestead lies a torch-lit cavern archway leading into a full subterranean exploration level:
+* **Atmospheric Multi-Chamber Cavern:** Pappy's warm headlamp automatically illuminates dark limestone chambers, stalactites, glowing turquoise crystal clusters, an underground river footbridge, rare subterranean relics (*1888 Brass Miner's Lantern*, *Blue Ridge Amethyst Geode*), and a legendary forgotten **1955 Oval-Window VW Bug** stashed inside a side grotto.
+* **4-Clue Ancient Hieroglyphics Chain:** Using his 10x jeweler's loupe, Pappy discovers and decodes four ancient carved hieroglyphic/petroglyph stone panels in sequence—each giving a spatial riddle pointing to the next chamber:
+  1. *The Sun & Three Peaks Glyph* (Entrance Chamber)
+  2. *The Water Serpent & Corn Glyph* (Crystal River Crossing)
+  3. *The Starburst Sky & Bear Paw Glyph* (Starburst Chamber)
+  4. *The Great Owl & Living Flame Glyph* (Grotto of the Great Owl)
+* **The Secret Living Civilization ("Sanctuary of the Whispering Valley"):** Decoding all four hieroglyphics unlocks the **Ancient Sun-Stone Archway**, revealing a peaceful, thriving hidden Indigenous mountain-hollow civilization that has endured off the grid for centuries—complete with painted cedar lodges, waterfalls, council hearth, and **Elder Tala**, who rewards Pappy's respect for history with a ceremonial peace tapestry for his Living Museum, +150 Homestead Points, and an *Appraisal Eye* blessing.
+
 ### Town Districts
 1. **Old Town Maplewood (Starter Town District):** Brick main street home to *Pappy's Antiques & Curiosities*, cozy bungalows, weekend church rummage sales, and friendly 1-star neighborhood watch.
 2. **Bayside & Surf Highway:** Winding coastal cliffs (ideal for sunset cruises in a two-tone VW Bus), boardwalk swap meets, mid-century beach bungalows, and dozens of parked surfer VW Bugs and Campers.

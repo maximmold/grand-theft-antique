@@ -21,12 +21,16 @@ var _pappy_spawn_pos: Vector3 = Vector3(-135.0, 0.2, -10.5) # Primary residence:
 
 var _estate_antiques: Array[AntiquePickup] = []
 var _vehicles: Array[VintageVWController] = []
+var _world_env: WorldEnvironment
+var _sun_light: DirectionalLight3D
+var _cavern_world: WhisperingCavernWorld
 
 
 func _ready() -> void:
 	_setup_lighting_and_sky()
 	_build_ground_and_roads()
 	_build_pappys_homestead()
+	_build_whispering_cavern_level()
 	_build_pappys_shop()
 	_build_estate_sale_mansion()
 	_build_pay_n_patina_garage()
@@ -55,16 +59,39 @@ func _setup_lighting_and_sky() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.65
 
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
+	_world_env = WorldEnvironment.new()
+	_world_env.environment = env
+	add_child(_world_env)
 
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.90, 0.72)
-	sun.light_energy = 1.45
-	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-36.0, 42.0, 0.0)
-	add_child(sun)
+	_sun_light = DirectionalLight3D.new()
+	_sun_light.light_color = Color(1.0, 0.90, 0.72)
+	_sun_light.light_energy = 1.45
+	_sun_light.shadow_enabled = true
+	_sun_light.rotation_degrees = Vector3(-36.0, 42.0, 0.0)
+	add_child(_sun_light)
+
+
+func _build_whispering_cavern_level() -> void:
+	_cavern_world = WhisperingCavernWorld.new()
+	_cavern_world.name = "WhisperingCavernWorld"
+	_cavern_world.portal_requested.connect(_on_portal_activated)
+	_cavern_world.cave_vw_spawned.connect(func(vw: VintageVWController) -> void:
+		vw.driver_exited.connect(_on_pappy_exited_vehicle)
+		_vehicles.append(vw)
+	)
+	add_child(_cavern_world)
+
+	# Rocky hillside Cave Entrance tucked north behind Pappy's Homestead barn & woods!
+	var entrance := CavePortal.new()
+	entrance.name = "HomesteadCaveEntrance"
+	entrance.portal_title = "WHISPERING HOLLOW CAVERN"
+	entrance.prompt_verb = "Enter Secret Cave Level"
+	entrance.destination_pos = _cavern_world.cavern_entry_spawn
+	entrance.target_zone = "CAVERN"
+	entrance.requires_all_clues = false
+	entrance.position = Vector3(-125.0, 0.0, -61.0)
+	entrance.portal_activated.connect(_on_portal_activated)
+	add_child(entrance)
 
 
 func _build_ground_and_roads() -> void:
@@ -555,6 +582,27 @@ func respawn_all_estate_antiques() -> void:
 	for pickup in _estate_antiques:
 		pickup.respawn_at_estate_sale()
 	GameManager.show_toast("NEW WEEKEND ESTATE SALE!", "Fresh mid-century antiques just hit the tables across Maplewood Avenue!")
+
+
+func _on_portal_activated(dest_pos: Vector3, target_zone: String) -> void:
+	if active_vehicle != null:
+		active_vehicle.exit_driver_seat()
+	pappy.set_on_foot_active(true, dest_pos)
+	camera_rig.global_position = dest_pos + Vector3(0.0, 1.8, 0.0)
+	CavernManager.set_zone(target_zone)
+
+	var in_cave := (target_zone == "CAVERN")
+	pappy.set_cavern_lantern(in_cave)
+	if _sun_light != null:
+		_sun_light.light_energy = 0.14 if in_cave else 1.45
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.ambient_light_energy = 0.22 if in_cave else 0.65
+
+	if in_cave:
+		GameManager.show_toast(
+			"ENTERED: WHISPERING HOLLOW CAVERN",
+			"Pappy's lantern flickers on! Find & decode all 4 Ancient Hieroglyphics (%d/4) to unlock the Hidden Civilization!" % CavernManager.decoded_clue_ids.size()
+		)
 
 
 func _add_world_sign(parent: Node3D, text_val: String, pos: Vector3, rot_y_deg: float, tint: Color, pixel_sz: float = 0.022) -> void:
