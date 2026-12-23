@@ -4,7 +4,7 @@
 
 > *"Respect your elders. Especially when they have roof racks and an eye for Mid-Century Modern."*
 
-**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (PC, Console, and Mobile). Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a weathered, sharp-eyed antique hunter with scruffy salt-and-pepper hair under his rumpled Santa hat and a baggy, faded garage sweatshirt, who dominates San Patina County's estate sales behind the wheel of patina'd vintage air-cooled **Volkswagen Bugs and Microbuses**.
+**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (macOS, Windows, Linux, Console, and Mobile). Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a weathered, sharp-eyed antique hunter with scruffy salt-and-pepper hair under his rumpled Santa hat and a clean, loose, relaxed-fit faded sweatshirt, who dominates San Patina County's estate sales behind the wheel of patina'd vintage air-cooled **Volkswagen Bugs and Microbuses**.
 
 ---
 
@@ -15,7 +15,7 @@
 </p>
 
 * **Protagonist:** **Pappy** ("The Silver Fox of San Patina")
-* **Signature Look:** Weathered mid-70s grin with sun spots & laugh lines, scruffy salt-and-pepper hair under his rumpled Santa hat, white goatee, wire-frame glasses, and a loose, faded, garage-worn charcoal sweatshirt & faded work jeans
+* **Signature Look:** Weathered mid-70s grin with sun spots & laugh lines, scruffy salt-and-pepper hair under his rumpled Santa hat, white goatee, wire-frame glasses, and a clean, loose-fitting faded charcoal sweatshirt & relaxed jeans
 * **Signature Gear:** 10x Brass Jeweler's Loupe, Cream Leather Appraisal Lockbox, Thermos of Black Coffee, Pocket Tape Measure
 * **Signature Ride:** `'65 Patina'd Turquoise-and-Cream Split-Window VW Kombi Bus` with a full-length chrome roof rack
 
@@ -32,38 +32,29 @@
 
 ---
 
-## Repository Structure
+## Getting Started on macOS (Apple Silicon & Intel), Windows, & Linux
 
-```text
-grand-theft-antique/
-├── assets/
-│   └── art/                         # Stylized GTA-inspired cover & character art of Pappy
-├── data/
-│   ├── antiques.json                # Data-driven catalog of antiques, eras, & restoration multipliers
-│   └── vehicles.json                # Vintage VW Bugs, VW Buses, station wagons, & golf carts
-├── docs/
-│   └── PRD.md                       # Full Project Requirements Document (v1.0)
-├── scenes/
-│   └── main.tscn                    # Godot 4 starter entry scene ("San Patina Vertical Slice")
-├── scripts/
-│   ├── core/
-│   │   ├── economy_manager.gd       # Shop inventory, restoration multipliers, & museum passive income
-│   │   ├── game_manager.gd          # Autoload game state, Pappy RPG stats, & data loader
-│   │   └── heat_manager.gd          # 1-5 Star "Polite Heat" HOA & Heritage Task Force system
-│   ├── player/
-│   │   └── pappy_controller.gd      # Pappy movement, stealth, loupe appraisal, & Dad Charm skills
-│   └── vehicles/
-│       └── vintage_vw_controller.gd # Air-cooled VW physics & roof-rack antique cargo stability
-└── project.godot                    # Godot 4.3 cross-platform project configuration
-```
+Godot 4.3+ runs natively on **macOS (M1/M2/M3/M4 Apple Silicon and Intel)** with Metal/Vulkan rendering and zero extra build dependencies.
 
----
+### Quick Start on Mac
+1. **Install Godot 4.3+**:
+   * Download the universal macOS app from [godotengine.org](https://godotengine.org/download/macos/), **or** install via Homebrew:
+     ```bash
+     brew install --cask godot
+     ```
+2. **Clone the repository**:
+   ```bash
+   git clone https://github.com/maximmold/grand-theft-antique.git
+   cd grand-theft-antique
+   ```
+3. **Open & Playtest**:
+   * Launch **Godot**, click **Import**, and select `project.godot` (or run `open -a Godot project.godot` from Terminal).
+   * Press **`Cmd + B`** on Mac (or **`F5`** on Windows/Linux) to run the game immediately.
 
-## Getting Started (Godot 4.3+)
-
-1. Install [Godot Engine 4.3+](https://godotengine.org/).
-2. Open Godot Project Manager, click **Import**, and select `project.godot`.
-3. Press **F5** (Run Project) to boot the starter simulation scene (`scenes/main.tscn`), which loads Pappy's stats, the vintage VW Bug/Bus vehicle catalog, and the antique heist inventory system.
+### Exporting Standalone Mac / Cross-Platform Builds
+1. Inside Godot, open **Editor → Manage Export Templates…** and click **Download and Install**.
+2. Open **Project → Export… → Add… → macOS** (or Windows / Linux / iOS / Android).
+3. Export a standalone `Grand Theft Antique.app` / `.dmg` directly from your Mac.
 
 ---
 
