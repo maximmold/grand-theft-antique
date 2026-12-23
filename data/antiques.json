@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "antiques": [
+    {
+      "id": "atomic_starburst_clock_1958",
+      "name": "1958 Atomic Brass & Teak Starburst Wall Clock",
+      "era": "Mid-Century Modern",
+      "size": "medium",
+      "fragility": 0.65,
+      "estate_asking_price": 45,
+      "raw_appraised_value": 650,
+      "restored_value": 2400,
+      "museum_prestige_per_day": 35,
+      "story_item": true,
+      "pappy_note": "Look at those alternating turquoise, orange, and brass rays. Original wind-up movement!"
+    },
+    {
+      "id": "cream_leather_lockbox_1952",
+      "name": "1952 Cream Leather Collector's Lockbox",
+      "era": "Post-War Classic",
+      "size": "small",
+      "fragility": 0.2,
+      "estate_asking_price": 30,
+      "raw_appraised_value": 420,
+      "restored_value": 1500,
+      "museum_prestige_per_day": 25,
+      "story_item": true,
+      "pappy_note": "Solid brass latch and stitched cream hide—hides a map of San Patina's forgotten VW barn finds."
+    },
+    {
+      "id": "tiffany_dragonfly_lamp_1912",
+      "name": "Leaded Stained-Glass Dragonfly Table Lamp",
+      "era": "Art Nouveau",
+      "size": "medium",
+      "fragility": 0.9,
+      "estate_asking_price": 120,
+      "raw_appraised_value": 1800,
+      "restored_value": 6500,
+      "museum_prestige_per_day": 60,
+      "story_item": false,
+      "pappy_note": "Easy over the speed bumps in the '65 Kombi—this leaded glass is over a century old."
+    },
+    {
+      "id": "grandfather_clock_1895",
+      "name": "1895 Walnut Chime Grandfather Clock",
+      "era": "Victorian",
+      "size": "large_roof_rack",
+      "fragility": 0.75,
+      "estate_asking_price": 200,
+      "raw_appraised_value": 1400,
+      "restored_value": 4800,
+      "museum_prestige_per_day": 50,
+      "story_item": false,
+      "pappy_note": "Fits upright in the back of the '71 Super Beetle Convertible with the top down!"
+    },
+    {
+      "id": "vw_porcelain_dealership_sign_1961",
+      "name": "1961 Double-Sided Porcelain VW Service Neon Sign",
+      "era": "Mid-Century Automotive",
+      "size": "large_roof_rack",
+      "fragility": 0.55,
+      "estate_asking_price": 175,
+      "raw_appraised_value": 1600,
+      "restored_value": 5200,
+      "museum_prestige_per_day": 55,
+      "story_item": false,
+      "pappy_note": "Belongs right over the entrance to Pappy's Vintage Air-Cooled VW Hall."
+    }
+  ]
+}
