@@ -147,6 +147,8 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("deploy_donuts") and _driver != null:
 			_driver.global_position = global_position + global_transform.basis.z * 2.8
 			_driver.deploy_donut_box_distraction()
+		if Input.is_action_just_pressed("drink_chill_tea"):
+			HomesteadManager.drink_chill_tea()
 
 	var wrench_lvl := float(GameManager.pappy_stats.get("air_cooled_wrenching", 1))
 	var top_spd := max_forward_speed * (1.0 + 0.08 * (wrench_lvl - 1.0))

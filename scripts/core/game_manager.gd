@@ -91,6 +91,7 @@ func _ensure_input_map() -> void:
 	_bind_action("horn", [KEY_H, KEY_SPACE])
 	_bind_action("radio_next", [KEY_TAB])
 	_bind_action("toggle_shop", [KEY_M])
+	_bind_action("drink_chill_tea", [KEY_T])
 
 
 func _bind_action(action_name: String, keys: Array[Key]) -> void:

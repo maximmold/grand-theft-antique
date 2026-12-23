@@ -375,3 +375,27 @@ static func build_palm_tree() -> Node3D:
 		var frond := add_box(root, Vector3(2.8, 0.10, 0.62), Vector3(cos(angle) * 1.25, 6.1, sin(angle) * 1.25), frond_mat)
 		frond.rotation = Vector3(0.0, -angle, -0.32)
 	return root
+
+
+static func build_hardwood_tree(autumn_tint: bool = false) -> Node3D:
+	## Mature Blue Ridge foothill oak/maple tree for Pappy's Homestead woodline.
+	var root := Node3D.new()
+	var trunk_mat := make_mat(Color(0.36, 0.25, 0.16), 0.92)
+	var canopy_col := Color(0.76, 0.44, 0.16) if autumn_tint else Color(0.20, 0.46, 0.18)
+	var canopy_mat := make_mat(canopy_col, 0.86)
+	add_cyl(root, 0.26, 0.42, 4.6, Vector3(0.0, 2.3, 0.0), trunk_mat)
+	add_sphere(root, 2.5, Vector3(0.0, 5.8, 0.0), canopy_mat, Vector3(1.15, 0.90, 1.15))
+	add_sphere(root, 1.8, Vector3(1.5, 5.0, 0.9), canopy_mat)
+	add_sphere(root, 1.7, Vector3(-1.4, 5.2, -0.8), canopy_mat)
+	return root
+
+
+static func build_pine_tree() -> Node3D:
+	var root := Node3D.new()
+	var trunk_mat := make_mat(Color(0.34, 0.22, 0.14), 0.92)
+	var pine_mat := make_mat(Color(0.14, 0.34, 0.18), 0.88)
+	add_cyl(root, 0.18, 0.30, 3.2, Vector3(0.0, 1.6, 0.0), trunk_mat)
+	add_cyl(root, 0.20, 2.1, 3.2, Vector3(0.0, 3.8, 0.0), pine_mat)
+	add_cyl(root, 0.14, 1.6, 2.8, Vector3(0.0, 5.8, 0.0), pine_mat)
+	add_cyl(root, 0.05, 1.1, 2.2, Vector3(0.0, 7.5, 0.0), pine_mat)
+	return root

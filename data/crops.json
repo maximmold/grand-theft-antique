@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "crops": [
+    {
+      "id": "heirloom_tomatoes",
+      "name": "Heirloom Brandywine Tomatoes",
+      "category": "produce",
+      "seed_cost": 10,
+      "sell_price": 65,
+      "homestead_points": 20,
+      "grow_seconds": 22.0,
+      "pappy_note": "Nothing beats a vine-ripened tomato sandwich on the front porch."
+    },
+    {
+      "id": "sweet_corn",
+      "name": "Blue Ridge Sweet Corn",
+      "category": "produce",
+      "seed_cost": 12,
+      "sell_price": 75,
+      "homestead_points": 22,
+      "grow_seconds": 24.0,
+      "pappy_note": "Tall, golden stalks—folks at the swap meet buy out the whole crate!"
+    },
+    {
+      "id": "giant_pumpkins",
+      "name": "Prize Autumn Pumpkins",
+      "category": "produce",
+      "seed_cost": 15,
+      "sell_price": 95,
+      "homestead_points": 28,
+      "grow_seconds": 28.0,
+      "pappy_note": "Heavy enough to test the rear torsion bars on the '65 Kombi!"
+    },
+    {
+      "id": "blue_ridge_relief",
+      "name": "Blue Ridge Relief (Legal Medical)",
+      "category": "medicinal_cannabis",
+      "seed_cost": 25,
+      "sell_price": 180,
+      "homestead_points": 35,
+      "grow_seconds": 26.0,
+      "pappy_note": "100% state-licensed medicinal herb—great for sore antique-hauling knees!"
+    },
+    {
+      "id": "patina_kush",
+      "name": "Pappy's Patina Kush (Legal Medical)",
+      "category": "medicinal_cannabis",
+      "seed_cost": 30,
+      "sell_price": 220,
+      "homestead_points": 40,
+      "grow_seconds": 30.0,
+      "pappy_note": "Top-shelf licensed medicinal flower—mellows out even the grumpiest auctioneer."
+    },
+    {
+      "id": "mellow_maplewood_cbd",
+      "name": "Mellow Maplewood CBD (Legal Medical)",
+      "category": "medicinal_cannabis",
+      "seed_cost": 20,
+      "sell_price": 155,
+      "homestead_points": 30,
+      "grow_seconds": 22.0,
+      "pappy_note": "Brew a cup of Pappy's Chill Tea and watch Polite Heat melt away."
+    }
+  ]
+}

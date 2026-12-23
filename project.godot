@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.3", "Forward Plus")
 GameManager="*res://scripts/core/game_manager.gd"
 HeatManager="*res://scripts/core/heat_manager.gd"
 EconomyManager="*res://scripts/core/economy_manager.gd"
+HomesteadManager="*res://scripts/core/homestead_manager.gd"
 SoundFX="*res://scripts/audio/sound_fx.gd"
 
 [display]

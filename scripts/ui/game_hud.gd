@@ -42,6 +42,7 @@ func _ready() -> void:
 
 	EconomyManager.balance_changed.connect(func(_b: int) -> void: _refresh_top_right(); _refresh_shop_modal())
 	EconomyManager.inventory_changed.connect(func() -> void: _refresh_top_right(); _refresh_shop_modal())
+	HomesteadManager.homestead_changed.connect(func() -> void: _refresh_top_right(); _refresh_shop_modal())
 	GameManager.stat_upgraded.connect(func(_s: String, _l: int) -> void: _refresh_shop_modal())
 	GameManager.toast_message.connect(_show_toast)
 	HeatManager.polite_heat_changed.connect(_on_heat_changed)
@@ -72,17 +73,17 @@ func _process(delta: float) -> void:
 
 
 func update_runtime_telemetry(pappy: PappyController, active_vehicle: VintageVWController) -> void:
-	# Mission objective tracker
+	# Mission objective tracker (Homestead + Town Estate Sale loop)
 	var lines: Array[String] = []
-	lines.append("[1] Hop into a vintage VW Bus or Bug ([E]) & head NE to Estate Sale" if active_vehicle == null and GameManager.unbanked_loot.is_empty() and EconomyManager.shop_inventory.is_empty() else "[✓] Vintage VW Fleet Ready")
-	lines.append("[2] Grab the 1958 Starburst Clock & antiques ([E]) — Donuts [Q] / Dad Story [R]" if GameManager.unbanked_loot.is_empty() and not GameManager.starburst_clock_banked else "[✓] Antique Loot Secured (%d on rack)" % GameManager.unbanked_loot.size())
-	lines.append("[3] Shake HOA Golf Carts (NW Pay 'n' Patina) & haul loot to SW Pappy's Shop" if not GameManager.unbanked_loot.is_empty() else "[3] Haul antiques back to Pappy's Shop (SW corner)")
-	lines.append("[4] Press [M] to Restore, Sell, or Curate in Pappy's Museum!")
+	lines.append("[1] Homestead Chores, Garden & Trailer ([E]) — %d Pts earned!" % HomesteadManager.homestead_points)
+	lines.append("[2] Drive '65 VW Bus or Barn Bug EAST into San Patina ([E])" if active_vehicle == null and GameManager.unbanked_loot.is_empty() and EconomyManager.shop_inventory.is_empty() else "[✓] Vintage Air-Cooled VW Fleet Rolling")
+	lines.append("[3] Grab Estate Sale antiques (NE) & haul to Pappy's Shop (SW) — Loot: %d" % GameManager.unbanked_loot.size())
+	lines.append("[4] Press [M] for Farm Stand, Restore/Museum & Skill Upgrades  |  [T] Chill Tea (%d)" % HomesteadManager.chill_tea_charges)
 	_mission_label.text = "\n".join(lines)
 
 	# Context prompt
 	if active_vehicle != null:
-		_prompt_label.text = "[WASD] Drive  |  [E] Exit VW  |  [H/Space] VW Horn  |  [Tab] Radio  |  [Q] Toss Donuts  |  [M] Shop"
+		_prompt_label.text = "[WASD] Drive  |  [E] Exit VW  |  [H/Space] Horn  |  [Tab] Radio  |  [Q] Donuts  |  [T] Chill Tea  |  [M] Menu"
 		_prompt_panel.visible = true
 		_vehicle_hud_panel.visible = true
 		_vehicle_name_label.text = active_vehicle.get_vehicle_display_name()
@@ -99,7 +100,7 @@ func update_runtime_telemetry(pappy: PappyController, active_vehicle: VintageVWC
 		_vehicle_hud_panel.visible = false
 		var prompt := pappy.get_nearby_prompt() if pappy != null else ""
 		if prompt.is_empty():
-			prompt = "[WASD] Walk  |  [Shift] Power-Walk  |  [C] Sneak  |  [Q] Donuts  |  [R] Dad Story  |  [M] Shop  |  Drag Mouse: Camera"
+			prompt = "[WASD] Walk  |  [E] Interact  |  [Q] Donuts  |  [R] Dad Story  |  [T] Chill Tea  |  [M] Homestead & Shop  |  Drag: Camera"
 		_prompt_label.text = prompt
 		_prompt_panel.visible = true
 
@@ -394,7 +395,10 @@ func _dismiss_title_overlay() -> void:
 		return
 	_title_overlay.visible = false
 	SoundFX.play_vw_horn()
-	GameManager.show_toast("WELCOME TO SAN PATINA, PAPPY!", "Hop into the '65 Split-Window VW Bus ([E]) and head NE to the Estate Sale!")
+	GameManager.show_toast(
+		"MORNING AT PAPPY'S HOMESTEAD!",
+		"Do chores, harvest produce & legal medical beds, rummage the trailer, then drive EAST in your '65 VW Bus!"
+	)
 
 
 func _toggle_shop_modal() -> void:
@@ -404,11 +408,12 @@ func _toggle_shop_modal() -> void:
 
 
 func _refresh_top_right() -> void:
-	_cash_label.text = "$%d" % EconomyManager.cash_balance
-	_museum_income_label.text = "Museum: %d exhibits (+$%d/day)  •  Shop Stock: %d" % [
-		EconomyManager.museum_exhibits.size(),
+	_cash_label.text = "$%d   •   %d Pts" % [EconomyManager.cash_balance, HomesteadManager.homestead_points]
+	_museum_income_label.text = "Produce: %d  •  Med Herb: %d  •  Chill Tea: %d  •  Museum: +$%d/day" % [
+		HomesteadManager.harvested_produce.size(),
+		HomesteadManager.harvested_medicinal.size(),
+		HomesteadManager.chill_tea_charges,
 		EconomyManager.get_daily_museum_revenue(),
-		EconomyManager.shop_inventory.size(),
 	]
 
 
@@ -428,7 +433,7 @@ func _refresh_shop_modal() -> void:
 
 	if EconomyManager.shop_inventory.is_empty():
 		var empty := Label.new()
-		empty.text = "No antiques banked yet! Drive a vintage VW Bus to the NE Estate Sale, grab treasures, and haul them to Pappy's Shop!"
+		empty.text = "No antiques banked yet! Rummage Pappy's Trailer by the Barn or drive EAST into San Patina for the Estate Sale!"
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_shop_items_box.add_child(empty)
 	else:
@@ -469,19 +474,39 @@ func _refresh_shop_modal() -> void:
 
 			_shop_items_box.add_child(card)
 
-	# Right Column: Museum & Weekend Estate Sale Controls
+	# Right Column: Homestead Farm Stand, Chill Tea & Living Museum
+	var farm_title := Label.new()
+	farm_title.text = "HOMESTEAD FARM STAND & CHILL TEA"
+	farm_title.add_theme_font_size_override("font_size", 15)
+	farm_title.add_theme_color_override("font_color", Color(0.55, 1.0, 0.58))
+	_museum_box.add_child(farm_title)
+
+	var farm_info := Label.new()
+	farm_info.text = "Points: %d Pts  |  Produce: %d  |  Licensed Med: %d" % [
+		HomesteadManager.homestead_points,
+		HomesteadManager.harvested_produce.size(),
+		HomesteadManager.harvested_medicinal.size(),
+	]
+	_museum_box.add_child(farm_info)
+
+	var sell_crop_btn := Button.new()
+	sell_crop_btn.text = "Sell Harvested Crops (+$%d)" % HomesteadManager.get_harvest_stash_value()
+	sell_crop_btn.pressed.connect(HomesteadManager.sell_all_harvests)
+	_museum_box.add_child(sell_crop_btn)
+
+	var brew_btn := Button.new()
+	brew_btn.text = "Brew Chill Tea (1 Med -> Cools 2★ Heat) [%d]" % HomesteadManager.chill_tea_charges
+	brew_btn.pressed.connect(HomesteadManager.brew_chill_tea)
+	_museum_box.add_child(brew_btn)
+
 	var mus_title := Label.new()
 	mus_title.text = "PAPPY'S LIVING MUSEUM (DAY %d)" % EconomyManager.day_number
 	mus_title.add_theme_font_size_override("font_size", 15)
 	mus_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30))
 	_museum_box.add_child(mus_title)
 
-	var mus_info := Label.new()
-	mus_info.text = "Curated Exhibits: %d  |  Daily Tickets: $%d" % [EconomyManager.museum_exhibits.size(), EconomyManager.get_daily_museum_revenue()]
-	_museum_box.add_child(mus_info)
-
 	var ticket_btn := Button.new()
-	ticket_btn.text = "Collect Daily Museum Tickets (+$%d)" % EconomyManager.get_daily_museum_revenue()
+	ticket_btn.text = "Collect Museum Tickets (+$%d) | New Sale" % EconomyManager.get_daily_museum_revenue()
 	ticket_btn.pressed.connect(func() -> void:
 		var earned := EconomyManager.collect_daily_museum_ticket_revenue()
 		GameManager.show_toast("MUSEUM TICKETS COLLECTED", "Earned $%d from San Patina museum visitors!" % earned)
@@ -497,27 +522,39 @@ func _refresh_shop_modal() -> void:
 	)
 	_museum_box.add_child(restock_btn)
 
-	# Pappy RPG Stat Upgrades
+	# Pappy RPG Stat Upgrades (Redeemable with Cash OR 100 Homestead Points!)
 	var st_title := Label.new()
-	st_title.text = "UPGRADE PAPPY'S SKILLS"
-	st_title.add_theme_font_size_override("font_size", 15)
+	st_title.text = "UPGRADE PAPPY'S SKILLS (CASH OR 100 PTS)"
+	st_title.add_theme_font_size_override("font_size", 14)
 	st_title.add_theme_color_override("font_color", Color(0.42, 0.92, 0.46))
 	_stats_box.add_child(st_title)
 
 	var stat_labels := {
 		"appraisal_eye": "Appraisal Eye",
-		"dad_charm": "Dad Charm (Talkdown & Sales)",
-		"lift_and_strap": "Lift & Strap (VW Roof Rack)",
-		"air_cooled_wrenching": "Air-Cooled VW Wrenching",
+		"dad_charm": "Dad Charm",
+		"lift_and_strap": "Lift & Strap",
+		"air_cooled_wrenching": "VW Wrenching",
 	}
 	for key in stat_labels.keys():
 		var stat_key: String = key
 		var lvl: int = int(GameManager.pappy_stats.get(stat_key, 1))
 		var cost := EconomyManager.get_stat_upgrade_cost(stat_key)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+
 		var ubtn := Button.new()
-		ubtn.text = "%s (Lv.%d) — Upgrade $%d" % [stat_labels[stat_key], lvl, cost]
+		ubtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ubtn.text = "%s Lv.%d ($%d)" % [stat_labels[stat_key], lvl, cost]
 		ubtn.pressed.connect(EconomyManager.buy_stat_upgrade.bind(stat_key))
-		_stats_box.add_child(ubtn)
+		row.add_child(ubtn)
+
+		var pbtn := Button.new()
+		pbtn.text = "100 Pts"
+		pbtn.disabled = HomesteadManager.homestead_points < HomesteadManager.POINTS_PER_STAT_UPGRADE
+		pbtn.pressed.connect(HomesteadManager.redeem_points_for_stat.bind(stat_key))
+		row.add_child(pbtn)
+
+		_stats_box.add_child(row)
 
 
 func _on_heat_changed(stars: int, responder_label: String) -> void:

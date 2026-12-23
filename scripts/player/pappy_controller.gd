@@ -92,6 +92,8 @@ func _physics_process(delta: float) -> void:
 		deploy_donut_box_distraction()
 	if Input.is_action_just_pressed("dad_filibuster"):
 		launch_dad_story_filibuster()
+	if Input.is_action_just_pressed("drink_chill_tea"):
+		HomesteadManager.drink_chill_tea()
 
 
 func set_on_foot_active(active: bool, spawn_pos: Vector3 = Vector3.ZERO) -> void:
@@ -115,6 +117,18 @@ func get_nearby_prompt() -> String:
 	if antique != null:
 		return antique.get_display_prompt()
 
+	var crop := _find_nearest_crop_plot(3.6)
+	if crop != null:
+		return crop.get_display_prompt()
+
+	var chore := _find_nearest_chore_station(3.6)
+	if chore != null:
+		return chore.get_display_prompt()
+
+	var trailer := _find_nearest_trailer(4.8)
+	if trailer != null:
+		return trailer.get_display_prompt()
+
 	var vehicle := _find_nearest_vehicle(4.4)
 	if vehicle != null:
 		return "[E] Drive %s" % vehicle.get_vehicle_display_name()
@@ -125,7 +139,7 @@ func get_nearby_prompt() -> String:
 			return "[E] Try Dad Charm Talkdown (%d★ Heat)" % HeatManager.current_stars
 
 	if shop_zone != null:
-		return "[M] Open Pappy's Antiques & Museum Menu"
+		return "[M] Open Pappy's Antiques, Homestead & Museum Menu"
 
 	return ""
 
@@ -142,6 +156,21 @@ func _perform_best_interaction() -> void:
 	var antique := _find_nearest_antique(3.8)
 	if antique != null:
 		antique.collect()
+		return
+
+	var crop := _find_nearest_crop_plot(3.6)
+	if crop != null:
+		crop.interact()
+		return
+
+	var chore := _find_nearest_chore_station(3.6)
+	if chore != null:
+		chore.interact()
+		return
+
+	var trailer := _find_nearest_trailer(4.8)
+	if trailer != null:
+		trailer.interact()
 		return
 
 	var vehicle := _find_nearest_vehicle(4.4)
@@ -205,6 +234,42 @@ func _find_nearest_antique(max_dist: float) -> AntiquePickup:
 	var best_d := max_dist
 	for node in get_tree().get_nodes_in_group("antiques"):
 		if node is AntiquePickup and not node.collected:
+			var d := global_position.distance_to(node.global_position)
+			if d < best_d:
+				best_d = d
+				best = node
+	return best
+
+
+func _find_nearest_crop_plot(max_dist: float) -> CropPlot:
+	var best: CropPlot = null
+	var best_d := max_dist
+	for node in get_tree().get_nodes_in_group("crop_plots"):
+		if node is CropPlot:
+			var d := global_position.distance_to(node.global_position)
+			if d < best_d:
+				best_d = d
+				best = node
+	return best
+
+
+func _find_nearest_chore_station(max_dist: float) -> ChoreStation:
+	var best: ChoreStation = null
+	var best_d := max_dist
+	for node in get_tree().get_nodes_in_group("chore_stations"):
+		if node is ChoreStation:
+			var d := global_position.distance_to(node.global_position)
+			if d < best_d:
+				best_d = d
+				best = node
+	return best
+
+
+func _find_nearest_trailer(max_dist: float) -> JunkTrailer:
+	var best: JunkTrailer = null
+	var best_d := max_dist
+	for node in get_tree().get_nodes_in_group("junk_trailers"):
+		if node is JunkTrailer:
 			var d := global_position.distance_to(node.global_position)
 			if d < best_d:
 				best_d = d

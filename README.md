@@ -60,11 +60,12 @@ Godot 4.3+ runs natively on **macOS (M1/M2/M3/M4 Apple Silicon and Intel)** with
 
 ## Milestone 1 Vertical Slice: "The Starburst Heist" (Playable Now!)
 
-### What's Playable in San Patina
-* **6 Drivable Air-Cooled VW Bugs & Buses:** `'65 Split-Window Kombi ("Turquoise Titan")`, `'67 Chrome-Bumper Bug ("Cherry Bomb")`, `'74 Bay-Window Westy Camper ("Early Bird")`, `'63 Sunroof Bug ("Little Pea")`, `'73 Baja Bug ("Desert Picker")`, and `'62 23-Window Samba Bus ("The Holy Grail")`.
+### What's Playable in San Patina & Pappy's Homestead
+* **Pappy's 1910 Hollow Road Homestead (Primary Residence, West of Town):** Start on the front porch of Pappy's classic two-story metal-roof farmhouse surrounded by wooded foothills. Do daily chores (*Chop Firewood*, *Sweep Porch*, *Tune Barn VW Engine*, *Pump Well Water*) for **Homestead Points**, plant/water/harvest **Heirloom Produce** (*Tomatoes, Sweet Corn, Giant Pumpkins*) & **State-Licensed Medicinal Marijuana** (*Blue Ridge Relief, Patina Kush, Mellow Maplewood CBD*), rummage through the **Storage Trailer Full of Stuff** beside the **Timber Barn**, and brew **Pappy's Chill Tea** (`[T]`) to cool down Polite Heat!
+* **7 Drivable Air-Cooled VW Bugs & Buses:** `'65 Split-Window Kombi ("Turquoise Titan")` on your farmhouse gravel drive, `'71 Super Beetle Convertible` outside your timber barn, plus `'67 Chrome-Bumper Bug`, `'74 Bay-Window Westy Camper`, `'63 Sunroof Bug`, `'73 Baja Bug`, and `'62 23-Window Samba Bus` in town!
 * **Estate Sale Heist (NE Corner):** Appraise & snag the *1958 Atomic Brass Starburst Clock*, *1952 Cream Leather Lockbox*, *Tiffany Dragonfly Lamp*, *1895 Grandfather Clock*, and *1961 Porcelain VW Dealership Sign*—and watch them strap physically onto your VW roof rack!
 * **Comedic HOA Golf Cart Pursuit & Pay 'n' Patina (NW Corner):** Evade patrolling HOA security carts with flashing amber beacons, distract them with **Glazed Donut Boxes**, freeze them with **Dad-Story Filibusters**, or cruise through **Pay 'n' Patina** for a fresh vintage VW paint job that wipes all Polite Heat stars.
-* **Pappy's Antiques, Workbench & Living Museum (SW Corner):** Pull into the golden loading zone to bank your haul, then open `[M]` to **Restore**, **Sell**, **Curate in Museum**, collect daily museum tickets, and upgrade Pappy's 4 RPG stats.
+* **Pappy's Antiques, Farm Stand, Workbench & Living Museum (SW Corner / `[M]`):** Bank your haul, sell fresh produce & licensed medical harvests, **Restore**, **Sell**, or **Curate** antiques in the museum, and redeem **Homestead Points** or cash for Pappy's 4 RPG stats.
 
 ### Controls
 
@@ -73,12 +74,13 @@ Godot 4.3+ runs natively on **macOS (M1/M2/M3/M4 Apple Silicon and Intel)** with
 | Walk / Drive Vintage VW | `W A S D` or Arrow Keys |
 | Power-Walk / Handbrake | `Shift` |
 | Sneak Crouch (On Foot) | `C` |
-| Interact / Grab Antique / Enter & Exit VW / Dad Charm Talkdown | `E` |
+| Interact (Chores / Crops / Trailer / Antiques / Enter & Exit VW / Rest on Porch) | `E` |
 | Drop Glazed Donut Box Distraction | `Q` |
 | Dad-Story Filibuster (Freezes Nearby HOA Guards) | `R` |
+| Drink Pappy's Chill Tea (Cools 2★ Polite Heat!) | `T` |
 | Honk Vintage VW Horn | `H` or `Space` |
 | Switch Satirical In-Car Radio Station | `Tab` |
-| Open Pappy's Shop, Workbench & Museum Menu | `M` |
+| Open Pappy's Homestead, Farm Stand, Shop & Museum Menu | `M` |
 | Orbit 3D Camera | Click & Drag Mouse / Trackpad |
 
 ---

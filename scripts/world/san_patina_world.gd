@@ -17,7 +17,7 @@ var _dragging_cam: bool = false
 var _lawn_violation_cooldown: float = 0.0
 var _respray_cooldown: float = 0.0
 var _shop_dropoff_pos: Vector3 = Vector3(-34.0, 0.0, 26.0)
-var _pappy_spawn_pos: Vector3 = Vector3(-32.0, 0.2, 22.0)
+var _pappy_spawn_pos: Vector3 = Vector3(-135.0, 0.2, -10.5) # Primary residence: Pappy's 1910 Farmhouse front yard!
 
 var _estate_antiques: Array[AntiquePickup] = []
 var _vehicles: Array[VintageVWController] = []
@@ -26,6 +26,7 @@ var _vehicles: Array[VintageVWController] = []
 func _ready() -> void:
 	_setup_lighting_and_sky()
 	_build_ground_and_roads()
+	_build_pappys_homestead()
 	_build_pappys_shop()
 	_build_estate_sale_mansion()
 	_build_pay_n_patina_garage()
@@ -67,20 +68,20 @@ func _setup_lighting_and_sky() -> void:
 
 
 func _build_ground_and_roads() -> void:
-	# Base grass/ground static floor
+	# Extended terrain covering both San Patina town AND Hollow Road out to Pappy's Homestead!
 	var ground := StaticBody3D.new()
 	ground.name = "SanPatinaGround"
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(150.0, 1.0, 150.0)
+	box.size = Vector3(260.0, 1.0, 150.0)
 	col.shape = box
-	col.position = Vector3(0.0, -0.5, 0.0)
+	col.position = Vector3(-55.0, -0.5, 0.0)
 	ground.add_child(col)
 
 	var grass_mat := MeshFactory.make_mat(Color(0.32, 0.54, 0.26), 0.94)
-	MeshFactory.add_box(ground, Vector3(150.0, 1.0, 150.0), Vector3(0.0, -0.5, 0.0), grass_mat)
+	MeshFactory.add_box(ground, Vector3(260.0, 1.0, 150.0), Vector3(-55.0, -0.5, 0.0), grass_mat)
 
-	# Sun-baked Asphalt Cross Avenue (N-S & E-W) + Sidewalks + Dashed Yellow Lines
+	# Sun-baked Asphalt Cross Avenue + Hollow Country Road extending West to Pappy's Homestead
 	var road_mat := MeshFactory.make_mat(Color(0.24, 0.25, 0.27), 0.88)
 	var sidewalk_mat := MeshFactory.make_mat(Color(0.76, 0.73, 0.66), 0.86)
 	var stripe_mat := MeshFactory.make_mat(Color(0.95, 0.80, 0.20), 0.75)
@@ -88,14 +89,25 @@ func _build_ground_and_roads() -> void:
 	MeshFactory.add_box(ground, Vector3(18.0, 0.06, 136.0), Vector3(0.0, 0.02, 0.0), sidewalk_mat)
 	MeshFactory.add_box(ground, Vector3(136.0, 0.06, 18.0), Vector3(0.0, 0.02, 0.0), sidewalk_mat)
 	MeshFactory.add_box(ground, Vector3(13.5, 0.08, 136.0), Vector3(0.0, 0.03, 0.0), road_mat)
-	MeshFactory.add_box(ground, Vector3(136.0, 0.08, 13.5), Vector3(0.0, 0.03, 0.0), road_mat)
+	MeshFactory.add_box(ground, Vector3(172.0, 0.08, 13.5), Vector3(-18.0, 0.03, 0.0), road_mat)
 
 	for offset in range(-58, 62, 10):
 		if abs(offset) > 8:
 			MeshFactory.add_box(ground, Vector3(0.28, 0.09, 4.2), Vector3(0.0, 0.04, float(offset)), stripe_mat)
-			MeshFactory.add_box(ground, Vector3(4.2, 0.09, 0.28), Vector3(float(offset), 0.04, 0.0), stripe_mat)
+	for x_off in range(-96, 62, 10):
+		if abs(x_off) > 8:
+			MeshFactory.add_box(ground, Vector3(4.2, 0.09, 0.28), Vector3(float(x_off), 0.04, 0.0), stripe_mat)
 
+	# Roadway sign pointing East into San Patina & West to Pappy's Homestead
+	_add_world_sign(ground, "← PAPPY'S HOMESTEAD  |  SAN PATINA TOWN →", Vector3(-68.0, 3.0, -8.8), 0.0, Color(1.0, 0.94, 0.72), 0.017)
 	add_child(ground)
+
+
+func _build_pappys_homestead() -> void:
+	var homestead := PappysHomestead.new()
+	homestead.name = "PappysHomestead"
+	homestead.position = Vector3(-125.0, 0.0, 0.0)
+	add_child(homestead)
 
 
 func _build_pappys_shop() -> void:
@@ -321,12 +333,12 @@ func _build_palm_trees_and_boundaries() -> void:
 		palm.position = pos
 		add_child(palm)
 
-	# Perimeter Neighborhood Hedges (keep Pappy & VWs cleanly inside San Patina block)
+	# Perimeter Neighborhood Hedges enclosing both San Patina AND Pappy's Homestead (open road connects them!)
 	var hedge_mat := MeshFactory.make_mat(Color(0.18, 0.42, 0.18), 0.92)
 	var walls := [
-		[Vector3(144.0, 3.0, 2.0), Vector3(0.0, 1.5, -70.0)],
-		[Vector3(144.0, 3.0, 2.0), Vector3(0.0, 1.5, 70.0)],
-		[Vector3(2.0, 3.0, 144.0), Vector3(-70.0, 1.5, 0.0)],
+		[Vector3(256.0, 3.0, 2.0), Vector3(-55.0, 1.5, -70.0)],
+		[Vector3(256.0, 3.0, 2.0), Vector3(-55.0, 1.5, 70.0)],
+		[Vector3(2.0, 3.0, 144.0), Vector3(-180.0, 1.5, 0.0)],
 		[Vector3(2.0, 3.0, 144.0), Vector3(70.0, 1.5, 0.0)],
 	]
 	for w in walls:
@@ -342,18 +354,25 @@ func _build_palm_trees_and_boundaries() -> void:
 
 
 func _spawn_vintage_vw_fleet() -> void:
-	## Pack San Patina with 6 iconic drivable vintage air-cooled VW Bugs & Type 2 Microbuses!
+	## 7 iconic drivable vintage air-cooled VW Bugs & Type 2 Microbuses across Homestead & San Patina!
 	var fleet: Array[Dictionary] = [
 		{
 			"id": "vw_bus_65_kombi",
-			"pos": Vector3(-24.0, 0.2, 22.0),
+			"pos": Vector3(-124.0, 0.2, -7.0), # Parked right on Pappy's Farmhouse gravel driveway!
 			"rot_y": -90.0,
 			"body": Color(0.18, 0.56, 0.58), # Turquoise Titan
 			"top": Color(0.95, 0.92, 0.84),
 		},
 		{
+			"id": "vw_super_beetle_71",
+			"pos": Vector3(-109.0, 0.2, -23.0), # Parked outside Pappy's Homestead Timber Barn!
+			"rot_y": 15.0,
+			"body": Color(0.76, 0.34, 0.22), # Patina Rust-Orange Barn Bug
+			"top": Color(0.76, 0.34, 0.22),
+		},
+		{
 			"id": "vw_bug_67_chrome",
-			"pos": Vector3(-24.0, 0.2, 29.0),
+			"pos": Vector3(-24.0, 0.2, 26.0), # Parked outside Pappy's Shop in town!
 			"rot_y": -90.0,
 			"body": Color(0.82, 0.16, 0.16), # Ruby Red Cherry Bomb
 			"top": Color(0.82, 0.16, 0.16),

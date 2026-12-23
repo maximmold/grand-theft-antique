@@ -108,9 +108,20 @@ flowchart LR
 
 ---
 
-## 5. World Design: San Patina County
+## 5. World Design: San Patina County & Pappy's Homestead
 
-1. **Old Town Maplewood (Starter District):** Brick main street home to *Pappy's Antiques & Curiosities*, cozy bungalows, weekend church rummage sales, and friendly 1-star neighborhood watch.
+### Pappy's Primary Residence: Hollow Road Homestead (Outside of Town)
+Tucked along a wooded country road just west of San Patina on a cleared ~4.8-acre foothill parcel, **Pappy's Homestead** is where every morning begins before heading into town:
+* **1910 Two-Story Metal-Roof Farmhouse:** Classic clapboard country home with a stone foundation and wrap-around wooden porch where Pappy spawns, rests to advance the day, and checks morning classifieds.
+* **Daily Chores for Homestead Points:** Complete rural chores around the property—**Chop & Stack Firewood**, **Tune the Barn VW Engine**, **Sweep the Front Porch**, and **Pump Garden Water**—to earn **Homestead Points** redeemable for Pappy's RPG skill upgrades (*Appraisal Eye*, *Dad Charm*, *Lift & Strap*, *Air-Cooled Wrenching*).
+* **Produce & Legal Medicinal Marijuana Garden:** Fenced sunlit raised beds behind the farmhouse (with a posted **State Licensed Medical Grower Permit**) where Pappy plants, waters, and harvests:
+  * **Heirloom Produce:** Tomatoes, Sweet Corn, and Giant Pumpkins (sellable at the roadside farm stand or Pappy's Shop).
+  * **Legal Medicinal Cannabis:** *Blue Ridge Relief*, *Patina Kush*, and *Mellow Maplewood CBD* (harvested legally for high-margin stand sales or brewed into **Pappy's Chill Tea** to cool down Polite Heat).
+* **Detached Timber Barn & VW Workshop:** Houses a classic barn-find VW Beetle project, hay bales, and Pappy's wrenching bench.
+* **Storage Trailer Full of Stuff:** A long parked utility/box trailer near the barn overflowing with vintage lamps, antique chairs, wooden crates, and spare VW hubcaps—Pappy can **rummage the trailer daily** for surprise antiques, cash, and vintage parts.
+
+### Town Districts
+1. **Old Town Maplewood (Starter Town District):** Brick main street home to *Pappy's Antiques & Curiosities*, cozy bungalows, weekend church rummage sales, and friendly 1-star neighborhood watch.
 2. **Bayside & Surf Highway:** Winding coastal cliffs (ideal for sunset cruises in a two-tone VW Bus), boardwalk swap meets, mid-century beach bungalows, and dozens of parked surfer VW Bugs and Campers.
 3. **The Gilded Cul-de-Sacs (Velvet-Rope HOA):** Manicured mansions, strict 15-mph speed signs, patrol golf carts, and ultra-rare Mid-Century Modern & Art Deco estate sales.
 4. **Rustbelt Meadows & County Fairgrounds:** Sprawling Sunday flea market (200+ stalls), gravel dirt roads for the Baja Bug, and hidden barn-find VW chassis waiting in old sheds.
