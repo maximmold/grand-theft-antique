@@ -4,7 +4,7 @@
 
 > *"Respect your elders. Especially when they have roof racks and an eye for Mid-Century Modern."*
 
-**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (PC, Console, and Mobile). Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a sharp-eyed, silver-goateed antique hunter in his signature red-and-white Santa hat who dominates San Patina County's estate sales behind the wheel of vintage air-cooled **Volkswagen Bugs and Microbuses**.
+**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (PC, Console, and Mobile). Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a weathered, sharp-eyed antique hunter with scruffy salt-and-pepper hair under his rumpled Santa hat and a baggy, faded garage sweatshirt, who dominates San Patina County's estate sales behind the wheel of patina'd vintage air-cooled **Volkswagen Bugs and Microbuses**.
 
 ---
 
@@ -15,8 +15,9 @@
 </p>
 
 * **Protagonist:** **Pappy** ("The Silver Fox of San Patina")
+* **Signature Look:** Weathered mid-70s grin with sun spots & laugh lines, scruffy salt-and-pepper hair under his rumpled Santa hat, white goatee, wire-frame glasses, and a loose, faded, garage-worn charcoal sweatshirt & faded work jeans
 * **Signature Gear:** 10x Brass Jeweler's Loupe, Cream Leather Appraisal Lockbox, Thermos of Black Coffee, Pocket Tape Measure
-* **Signature Ride:** `'65 Turquoise-and-Cream Split-Window VW Kombi Bus` with a full-length chrome roof rack
+* **Signature Ride:** `'65 Patina'd Turquoise-and-Cream Split-Window VW Kombi Bus` with a full-length chrome roof rack
 
 ---
 

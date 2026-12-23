@@ -13,7 +13,7 @@
 
 **Grand Theft Antique (GTA)** reimagines the open-world sandbox thrill, swagger, satirical radio stations, and multi-stage heist structure of *Grand Theft Auto*—replacing gunfights and street crime with **high-stakes antique hunting, estate-sale sneaking, vintage air-cooled Volkswagen getaways, and building a legendary antique shop & museum empire**.
 
-Players step into the comfortable shoes of **Pappy**: a sharp-eyed, silver-goateed dad and granddad in wire-frame glasses, a cozy charcoal crewneck sweatshirt, and his lucky red-and-white Santa hat. Armed with a 10x jeweler's loupe, encyclopedic knowledge of craftsmanship, dad jokes that disarm uptight auctioneers, and a garage full of classic **Volkswagen Bugs and VW Microbuses**, Pappy takes on pretentious syndicate appraisers and overzealous HOA patrols across the sun-drenched sprawl of **San Patina**.
+Players step into the broken-in sneakers of **Pappy**: an authentic, lived-in mid-70s dad and granddad with weathered, sun-spotted skin, scruffy salt-and-pepper hair curling under his rumpled red-and-white Santa hat, wire-frame glasses, a white goatee, and a loose, faded, slightly garage-smudged charcoal sweatshirt. Armed with a 10x jeweler's loupe, encyclopedic knowledge of craftsmanship, dad jokes that disarm uptight auctioneers, and a yard full of classic patina'd **Volkswagen Bugs and VW Microbuses**, Pappy takes on pretentious syndicate appraisers and overzealous HOA patrols across the sun-drenched sprawl of **San Patina**.
 
 **Core Tone Rule — Swagger Without Violence:** *Grand Theft Antique* preserves 100% of the *Grand Theft Auto* attitude (dramatic comic-ink loading screens, heist planning boards, getaway driving physics, 5-star pursuit escalation, talk-radio satire) with **zero firearms, zero gore, and zero lethality**. Conflict is resolved through stealth, fast-talking charm, distraction gadgets, and physics-based low-speed driving.
 
@@ -28,7 +28,9 @@ Players step into the comfortable shoes of **Pappy**: a sharp-eyed, silver-goate
 | Attribute | Specification |
 | :--- | :--- |
 | **Name** | **Pappy** ("The Silver Fox of San Patina") |
-| **Signature Look** | Silver-grey hair tucked under his iconic red-and-white Santa hat (unlockable seasonal & vintage cap variants, Santa hat default), thin wire-frame glasses, neat white mustache & goatee, charcoal crewneck sweatshirt, relaxed jeans |
+| **Age & Likeness Art Direction** | Authentic mid-70s build and lived-in character texture—**never airbrushed or overly smooth**. Deep laugh lines, crow's feet, forehead creases, and natural sun/age spots on his cheeks, temples, and the backs of his weathered working hands |
+| **Hair & Facial Hair** | Scruffy **salt-and-pepper hair** (dark charcoal-brown mixed with silver strands) curling out around his ears and nape under his slightly rumpled red-and-white Santa hat, paired with a fuller white mustache and goatee |
+| **Wardrobe Fit & Wear** | Comfortable, worn-in, and **a tad junky / baggy**: an oversized, washed-out charcoal garage sweatshirt with dropped shoulders, loose bunched sleeves, stretched cuffs, subtle fabric pilling, and faint VW grease smudges, over loose-fitting faded work jeans |
 | **Signature Props** | Brass 10x Jeweler's Loupe, Cream Leather Appraisal Lockbox, Thermos of Black Coffee, Pocket Tape Measure |
 | **Holy Grail Relics** | **The 1958 Atomic Brass Starburst Wall Clock** & **The Mystery Cream Leather Lockbox** |
 | **Personality** | Warm, unflappable, mischievously clever, allergic to paying retail, able to spot dovetail joinery or an original 1965 VW split-window transaxle from fifty yards away |
