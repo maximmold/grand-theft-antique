@@ -72,6 +72,12 @@ private:
 	TObjectPtr<USceneComponent> HeadPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftUpperEyelidPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightUpperEyelidPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> SantaHatPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
@@ -87,10 +93,16 @@ private:
 	TObjectPtr<USceneComponent> LeftElbowPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftHandPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> RightShoulderPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> RightElbowPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightHandPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> CaveLanternProp;
@@ -105,10 +117,16 @@ private:
 	TObjectPtr<USceneComponent> LeftKneePivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftFootPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> RightHipPivot;
 
 	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
 	TObjectPtr<USceneComponent> RightKneePivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightFootPivot;
 
 	// Camera state
 	int32 CameraModeIndex = 0;
@@ -122,6 +140,15 @@ private:
 	float SneakBlend = 0.0f;
 	float InteractGestureTimer = 0.0f;
 	float DadStoryAnimTimer = 0.0f;
+
+	// Natural eye blink & curious head look-at state
+	float NextBlinkCountdown = 3.2f;
+	float BlinkProgress = -1.0f;
+	float CurrentHeadLookYaw = 0.0f;
+	float CurrentHeadLookPitch = 0.0f;
+	float LookAtScanTimer = 0.0f;
+	FVector CachedLookTarget = FVector::ZeroVector;
+	bool bHasLookTarget = false;
 
 	// Santa hat & pom-pom inertia state
 	FVector PrevVelocity = FVector::ZeroVector;

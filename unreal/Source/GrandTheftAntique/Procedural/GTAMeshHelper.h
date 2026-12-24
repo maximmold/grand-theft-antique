@@ -7,10 +7,23 @@ class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 
+struct FSculptRing
+{
+	FVector Center = FVector::ZeroVector;
+	float RadiusX = 5.0f;
+	float RadiusY = 5.0f;
+	float TiltPitchDeg = 0.0f;
+	float TiltRollDeg = 0.0f;
+	float WrinkleAmp = 0.0f;
+	float WrinkleFreq = 4.0f;
+	float WrinklePhase = 0.0f;
+};
+
 /**
  * Procedural 3D sculpting & Lumen-HDR material helper for UE5 Grand Theft Antique.
  * Uses smooth lofted car silhouettes, lathed characters/antiques, torus tires,
- * displaced organic cliffs/boulders, and undulating terrain heightfields.
+ * displaced organic cliffs/boulders, sculpted anatomical character meshes,
+ * and undulating terrain heightfields.
  */
 class GRANDTHEFTANTIQUE_API FGTAMeshHelper
 {
@@ -90,6 +103,24 @@ public:
 		const FVector& RelLocation,
 		UMaterialInterface* Material,
 		bool bCollision = false,
+		const FName& Name = NAME_None);
+
+	/** High-resolution curved multi-ring anatomical limb, draped garment, hair lock, or Santa hat cloth mesh. */
+	static UProceduralMeshComponent* AddSculptedTube(
+		AActor* Owner, USceneComponent* Parent,
+		const TArray<FSculptRing>& Rings,
+		int32 Segments,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		bool bCapEnds = true,
+		const FName& Name = NAME_None);
+
+	/** High-resolution (~2,000 tri) anatomically sculpted mid-70s male head facing +X (eye sockets, brow ridge, nose, cheekbones, smile, jaw). */
+	static UProceduralMeshComponent* AddSculptedHeadMesh(
+		AActor* Owner, USceneComponent* Parent,
+		const FVector& RelLocation,
+		float ScaleMult,
+		UMaterialInterface* Material,
 		const FName& Name = NAME_None);
 
 	/** Builds a rolling hillside / valley terrain heightfield patch with smooth normals and physics collision. */

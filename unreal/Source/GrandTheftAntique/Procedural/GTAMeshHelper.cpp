@@ -464,6 +464,270 @@ UProceduralMeshComponent* FGTAMeshHelper::AddBoulder(
 	return PMC;
 }
 
+UProceduralMeshComponent* FGTAMeshHelper::AddSculptedTube(
+	AActor* Owner, USceneComponent* Parent,
+	const TArray<FSculptRing>& Rings,
+	int32 Segments,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	bool bCapEnds,
+	const FName& Name)
+{
+	if (!Owner || !Parent || Rings.Num() < 2 || Segments < 6)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("SculptTube")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	const int32 NumRings = Rings.Num();
+	const int32 Stride = Segments + 1;
+
+	for (int32 r = 0; r < NumRings; ++r)
+	{
+		const FSculptRing& Ring = Rings[r];
+		const FQuat RingRot = FRotator(Ring.TiltPitchDeg, 0.0f, Ring.TiltRollDeg).Quaternion();
+		const float VCoord = static_cast<float>(r) / FMath::Max(1, NumRings - 1);
+
+		for (int32 s = 0; s <= Segments; ++s)
+		{
+			const float UCoord = static_cast<float>(s) / Segments;
+			const float Ang = UCoord * TWO_PI;
+			const float Ripple = (Ring.WrinkleAmp > 0.001f)
+				? (FMath::Sin(Ang * Ring.WrinkleFreq + Ring.WrinklePhase) * Ring.WrinkleAmp
+					+ FMath::Cos(Ang * (Ring.WrinkleFreq * 1.7f) - Ring.WrinklePhase * 0.6f) * (Ring.WrinkleAmp * 0.35f))
+				: 0.0f;
+			const float RX = FMath::Max(0.02f, Ring.RadiusX + Ripple);
+			const float RY = FMath::Max(0.02f, Ring.RadiusY + Ripple);
+			const FVector LocalPt(FMath::Cos(Ang) * RX, FMath::Sin(Ang) * RY, 0.0f);
+			Verts.Add(Ring.Center + RingRot.RotateVector(LocalPt));
+			UVs.Add(FVector2D(UCoord, VCoord));
+		}
+	}
+
+	for (int32 r = 0; r < NumRings - 1; ++r)
+	{
+		const FVector MidCenter = (Rings[r].Center + Rings[r + 1].Center) * 0.5f;
+		for (int32 s = 0; s < Segments; ++s)
+		{
+			const int32 BL = r * Stride + s;
+			const int32 BR = r * Stride + s + 1;
+			const int32 TL = (r + 1) * Stride + s;
+			const int32 TR = (r + 1) * Stride + s + 1;
+			const FVector Mid = (Verts[BL] + Verts[BR] + Verts[TL] + Verts[TR]) * 0.25f;
+			const FVector OutHint = (Mid - MidCenter).GetSafeNormal(0.001f, FVector::ForwardVector);
+			PushOutwardTri(Tris, Verts, BL, TL, TR, OutHint);
+			PushOutwardTri(Tris, Verts, BL, TR, BR, OutHint);
+		}
+	}
+
+	if (bCapEnds)
+	{
+		// Bottom cap (ring 0)
+		if (Rings[0].RadiusX > 0.15f || Rings[0].RadiusY > 0.15f)
+		{
+			const FVector AxisDir = (Rings[0].Center - Rings[1].Center).GetSafeNormal(0.001f, -FVector::UpVector);
+			const int32 CenterIdx = Verts.Add(Rings[0].Center);
+			UVs.Add(FVector2D(0.5f, 0.0f));
+			for (int32 s = 0; s < Segments; ++s)
+			{
+				PushOutwardTri(Tris, Verts, CenterIdx, s, s + 1, AxisDir);
+			}
+		}
+		// Top cap (last ring)
+		const int32 LastR = NumRings - 1;
+		if (Rings[LastR].RadiusX > 0.15f || Rings[LastR].RadiusY > 0.15f)
+		{
+			const FVector AxisDir = (Rings[LastR].Center - Rings[LastR - 1].Center).GetSafeNormal(0.001f, FVector::UpVector);
+			const int32 CenterIdx = Verts.Add(Rings[LastR].Center);
+			UVs.Add(FVector2D(0.5f, 1.0f));
+			const int32 Base = LastR * Stride;
+			for (int32 s = 0; s < Segments; ++s)
+			{
+				PushOutwardTri(Tris, Verts, CenterIdx, Base + s, Base + s + 1, AxisDir);
+			}
+		}
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddSculptedHeadMesh(
+	AActor* Owner, USceneComponent* Parent,
+	const FVector& RelLocation,
+	float ScaleMult,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("SculptedHead")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	const int32 LatSteps = 28;
+	const int32 LonSteps = 36;
+	const int32 Stride = LonSteps + 1;
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	auto Gauss2D = [](float Dx, float Dy, float Sx, float Sy) -> float
+	{
+		return FMath::Exp(-((Dx * Dx) / (2.0f * Sx * Sx) + (Dy * Dy) / (2.0f * Sy * Sy)));
+	};
+
+	// Sculpted mid-70s anatomical male head: chin Z~2.5cm, eyes Z~16.0cm (midpoint), crown Z~28.0cm, facing +X (Theta = 0)
+	const float CenterZ = 15.25f;
+	for (int32 la = 0; la <= LatSteps; ++la)
+	{
+		const float V = static_cast<float>(la) / LatSteps; // 0 = crown top, 1 = under-chin base
+		const float Phi = V * PI;
+		const float SinP = FMath::Sin(Phi);
+		const float CosP = FMath::Cos(Phi);
+
+		for (int32 lo = 0; lo <= LonSteps; ++lo)
+		{
+			const float U = static_cast<float>(lo) / LonSteps;
+			// Theta in [-PI, PI], with Theta = 0 straight ahead (+X face center)
+			const float Theta = (U - 0.5f) * TWO_PI;
+			const float AbsT = FMath::Abs(Theta);
+			const float CosT = FMath::Cos(Theta);
+			const float SinT = FMath::Sin(Theta);
+
+			// Base cranial proportions: slightly longer front-to-back skull, tapered masculine jaw
+			float RX = 11.4f;
+			float RY = 9.6f;
+			float RZ = 12.75f;
+
+			// Narrow lower jaw gracefully while keeping a strong chin shelf
+			const float LowerT = FMath::Clamp((V - 0.50f) / 0.50f, 0.0f, 1.0f);
+			RY *= (1.0f - LowerT * 0.25f);
+
+			if (CosT > 0.0f)
+			{
+				// Keep the lower face (mouth & chin) upright instead of receding like a sphere
+				const float JawForwardShelf = FMath::Sin(FMath::Clamp((V - 0.55f) / 0.40f, 0.0f, 1.0f) * PI);
+				RX = RX * 0.96f + JawForwardShelf * 1.90f * FMath::Pow(CosT, 1.3f);
+			}
+			else
+			{
+				// Fuller rounded occiput in back, tucking smoothly inward at the nape above the neck
+				const float OcciputBulge = Gauss2D(AbsT - PI, V - 0.42f, 0.95f, 0.16f);
+				const float NapeTuck = FMath::Clamp((V - 0.60f) / 0.40f, 0.0f, 1.0f);
+				RX *= (1.03f + OcciputBulge * 0.07f - NapeTuck * 0.34f);
+			}
+
+			// Subtle inward temple hollows beside the forehead
+			RY -= 0.72f * Gauss2D(AbsT - 1.12f, V - 0.38f, 0.28f, 0.10f);
+
+			// Masculine jaw corner (gonion) on left/right lower sides
+			RY += 0.95f * Gauss2D(AbsT - 0.95f, V - 0.73f, 0.28f, 0.09f);
+
+			FVector P(SinP * CosT * RX, SinP * SinT * RY, CenterZ + CosP * RZ);
+
+			// --- ANATOMICAL FACIAL SCULPTING (Front hemisphere) ---
+			if (CosT > -0.15f)
+			{
+				float FrontDisp = 0.0f;
+				float ZDisp = 0.0f;
+
+				// 1. Pronounced mid-70s brow ridge (supraorbital torus) at V=0.39 (Z~19.6)
+				FrontDisp += 1.05f * Gauss2D(Theta, V - 0.39f, 0.54f, 0.040f);
+				// Subtle glabella crease between brows
+				FrontDisp -= 0.28f * Gauss2D(Theta, V - 0.40f, 0.07f, 0.032f);
+
+				// 2. Deep anatomical orbital eye sockets at V=0.475 (Z~16.25), Y~+/-3.35
+				FrontDisp -= 1.65f * Gauss2D(AbsT - 0.35f, V - 0.475f, 0.155f, 0.050f);
+
+				// 3. Cheekbones (zygomatic prominence) + warm mid-70s smile apples & nasolabial folds
+				FrontDisp += 1.25f * Gauss2D(AbsT - 0.54f, V - 0.575f, 0.22f, 0.068f);
+				FrontDisp += 0.60f * Gauss2D(AbsT - 0.33f, V - 0.625f, 0.13f, 0.050f);
+				// Gentle nasolabial laugh-line crease flanking nose-to-mouth
+				const float FoldT = 0.20f + FMath::Clamp((V - 0.58f) / 0.18f, 0.0f, 1.0f) * 0.18f;
+				FrontDisp -= 0.34f * Gauss2D(AbsT - FoldT, V - 0.66f, 0.042f, 0.065f);
+
+				// 4. Sculpted integrated nose: bridge (V=0.515) + warm rounded nasal tip (V=0.595, Z~11.0, X~13.1) + alar wings
+				FrontDisp += 1.45f * Gauss2D(Theta, V - 0.515f, 0.105f, 0.060f);
+				FrontDisp += 2.35f * Gauss2D(Theta, V - 0.595f, 0.115f, 0.036f);
+				ZDisp -= 0.45f * Gauss2D(Theta, V - 0.605f, 0.11f, 0.030f);
+				// Nostrils / alar wings
+				FrontDisp += 1.10f * Gauss2D(AbsT - 0.145f, V - 0.605f, 0.065f, 0.025f);
+				// Soft philtrum depression under nose
+				FrontDisp -= 0.42f * Gauss2D(Theta, V - 0.655f, 0.065f, 0.024f);
+
+				// 5. Warm friendly smile & contoured upper/lower lips around V=0.718 (Z~7.2)
+				const float SmileCurveV = 0.718f - 0.022f * FMath::Min(1.0f, (AbsT / 0.27f) * (AbsT / 0.27f));
+				FrontDisp += 0.85f * Gauss2D(Theta, V - (SmileCurveV - 0.020f), 0.20f, 0.017f); // Upper lip
+				FrontDisp -= 0.58f * Gauss2D(Theta, V - SmileCurveV, 0.22f, 0.009f);            // Warm smile crease
+				FrontDisp += 0.94f * Gauss2D(Theta, V - (SmileCurveV + 0.022f), 0.18f, 0.019f); // Lower lip
+
+				// 6. Labiomental cleft & distinct forward masculine chin around V=0.845 (Z~4.0)
+				FrontDisp -= 0.62f * Gauss2D(Theta, V - 0.775f, 0.16f, 0.022f);
+				FrontDisp += 2.35f * Gauss2D(Theta, V - 0.845f, 0.22f, 0.055f);
+
+				// 7. Gentle horizontal forehead wisdom lines (mid-70s character)
+				FrontDisp += 0.15f * FMath::Sin(V * 95.0f) * Gauss2D(Theta, V - 0.295f, 0.44f, 0.055f);
+
+				// Apply facial relief along forward-outward direction
+				const FVector FaceDir = FVector(CosT, SinT * 0.45f, 0.0f).GetSafeNormal();
+				P += FaceDir * FrontDisp;
+				P.Z += ZDisp;
+			}
+
+			Verts.Add(P * ScaleMult);
+			UVs.Add(FVector2D(U, V));
+		}
+	}
+
+	const FVector HeadMid(0.0f, 0.0f, CenterZ * ScaleMult);
+	for (int32 la = 0; la < LatSteps; ++la)
+	{
+		for (int32 lo = 0; lo < LonSteps; ++lo)
+		{
+			const int32 A = la * Stride + lo;
+			const int32 B = la * Stride + lo + 1;
+			const int32 C = (la + 1) * Stride + lo;
+			const int32 D = (la + 1) * Stride + lo + 1;
+			const FVector Mid = (Verts[A] + Verts[B] + Verts[C] + Verts[D]) * 0.25f;
+			const FVector OutHint = (Mid - HeadMid).GetSafeNormal();
+			PushOutwardTri(Tris, Verts, A, B, D, OutHint);
+			PushOutwardTri(Tris, Verts, A, D, C, OutHint);
+		}
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
 UProceduralMeshComponent* FGTAMeshHelper::AddRollingHillRing(
 	AActor* Owner, USceneComponent* Parent,
 	float InnerClearX, float InnerClearY,

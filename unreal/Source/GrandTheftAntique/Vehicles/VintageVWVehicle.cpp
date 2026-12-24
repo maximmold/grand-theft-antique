@@ -625,31 +625,106 @@ void AVintageVWVehicle::BuildWheelMesh(USceneComponent* SpinPivot, bool bIsRight
 
 void AVintageVWVehicle::BuildSeatedPappyVisual(const FVector& SeatOffset)
 {
-	UMaterialInstanceDynamic* SkinMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.82f, 0.63f, 0.51f));
-	UMaterialInstanceDynamic* CleanCharcoalMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.22f, 0.24f, 0.27f));
-	UMaterialInstanceDynamic* WhiteBeardMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.95f, 0.97f));
-	UMaterialInstanceDynamic* WireFrameMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.76f, 0.72f, 0.58f), 0.15f);
-	UMaterialInstanceDynamic* SantaRedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.76f, 0.09f, 0.11f));
-	UMaterialInstanceDynamic* SantaFleeceMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.97f, 0.96f, 0.94f));
+	UMaterialInstanceDynamic* SkinMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.80f, 0.60f, 0.48f));
+	UMaterialInstanceDynamic* SkinWarmShadowMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.72f, 0.51f, 0.40f));
+	UMaterialInstanceDynamic* CleanCharcoalMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.21f, 0.23f, 0.26f));
+	UMaterialInstanceDynamic* CleanCharcoalRibMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.27f, 0.29f, 0.33f));
+	UMaterialInstanceDynamic* UndershirtWhiteMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.93f, 0.93f, 0.91f));
+	UMaterialInstanceDynamic* HairDarkSaltMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.34f, 0.36f, 0.39f));
+	UMaterialInstanceDynamic* HairSilverMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.66f, 0.68f, 0.71f));
+	UMaterialInstanceDynamic* WhiteBeardMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.94f, 0.94f, 0.96f));
+	UMaterialInstanceDynamic* EyeScleraMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.94f, 0.91f));
+	UMaterialInstanceDynamic* EyeIrisMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.43f, 0.52f));
+	UMaterialInstanceDynamic* EyePupilMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.04f, 0.05f, 0.07f));
+	UMaterialInstanceDynamic* WireFrameMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.80f, 0.72f, 0.50f), 0.14f);
+	UMaterialInstanceDynamic* SantaRedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.74f, 0.08f, 0.10f));
+	UMaterialInstanceDynamic* SantaFleeceMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.96f, 0.95f, 0.92f));
 
-	// Clean charcoal crewneck torso & shoulders
-	FGTAMeshHelper::AddCylinder(this, DriverVisualPivot, 16.0f, 40.0f, SeatOffset + FVector(0.0f, 0.0f, 20.0f), FRotator::ZeroRotator, CleanCharcoalMat);
-	// Arms reaching to steering wheel
-	FGTAMeshHelper::AddCylinder(this, DriverVisualPivot, 4.6f, 34.0f, SeatOffset + FVector(18.0f, -15.0f, 26.0f), FRotator(75.0f, 10.0f, 0.0f), CleanCharcoalMat);
-	FGTAMeshHelper::AddCylinder(this, DriverVisualPivot, 4.6f, 34.0f, SeatOffset + FVector(18.0f,  15.0f, 26.0f), FRotator(75.0f, -10.0f, 0.0f), CleanCharcoalMat);
+	// Clean loose faded charcoal crewneck torso & shoulders
+	const TArray<FSculptRing> SeatedTorso = {
+		{ SeatOffset + FVector(0.0f, 0.0f,  0.0f), 16.5f, 20.0f, 0.0f, 0.0f, 0.30f, 5.0f, 0.0f },
+		{ SeatOffset + FVector(0.5f, 0.0f, 16.0f), 18.2f, 21.8f, 0.0f, 0.0f, 0.40f, 5.0f, 1.0f },
+		{ SeatOffset + FVector(0.2f, 0.0f, 32.0f), 16.5f, 22.8f, 0.0f, 0.0f, 0.30f, 4.0f, 2.0f },
+		{ SeatOffset + FVector(0.5f, 0.0f, 42.5f),  9.2f, 11.0f, 0.0f, 0.0f, 0.10f, 4.0f, 0.0f }
+	};
+	FGTAMeshHelper::AddSculptedTube(this, DriverVisualPivot, SeatedTorso, 18, FVector::ZeroVector, CleanCharcoalMat, true);
+	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 9.0f, 1.9f, 18, 8, SeatOffset + FVector(0.6f, 0.0f, 42.2f), FRotator(6.0f, 0.0f, 0.0f), CleanCharcoalRibMat);
+	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 7.9f, 1.2f, 16, 6, SeatOffset + FVector(0.8f, 0.0f, 43.2f), FRotator(6.0f, 0.0f, 0.0f), UndershirtWhiteMat);
 
-	// Head, wire-frame glasses, white mustache & goatee
-	const FVector HeadPos = SeatOffset + FVector(2.0f, 0.0f, 52.0f);
-	FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 11.2f, HeadPos, FVector(1.05f, 0.95f, 1.08f), SkinMat);
-	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 2.9f, 0.35f, 14, 6, HeadPos + FVector(11.0f, -4.0f, 2.0f), FRotator(90.0f, 0.0f, 0.0f), WireFrameMat);
-	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 2.9f, 0.35f, 14, 6, HeadPos + FVector(11.0f,  4.0f, 2.0f), FRotator(90.0f, 0.0f, 0.0f), WireFrameMat);
-	FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 2.8f, HeadPos + FVector(10.5f, 0.0f, -3.5f), FVector(0.85f, 1.7f, 0.85f), WhiteBeardMat);
-	FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 3.0f, HeadPos + FVector(9.5f, 0.0f, -8.5f), FVector(0.90f, 1.1f, 1.1f), WhiteBeardMat);
+	// Draped sweatshirt sleeves & hands gripping the vintage steering wheel
+	for (int32 Side : { -1, 1 })
+	{
+		const float SY = Side * 19.5f;
+		const TArray<FSculptRing> ArmRings = {
+			{ SeatOffset + FVector( 0.0f, SY,              35.0f), 6.8f, 6.4f,  0.0f, 0.0f, 0.25f, 4.0f, 0.0f },
+			{ SeatOffset + FVector(12.0f, Side * 18.0f,    29.5f), 5.8f, 5.5f, 48.0f, 0.0f, 0.30f, 5.0f, 1.0f },
+			{ SeatOffset + FVector(25.0f, Side * 14.5f,    26.5f), 4.8f, 4.5f, 72.0f, 0.0f, 0.25f, 5.0f, 2.0f },
+			{ SeatOffset + FVector(34.5f, Side * 11.5f,    25.5f), 4.0f, 3.8f, 82.0f, 0.0f, 0.10f, 4.0f, 0.0f }
+		};
+		FGTAMeshHelper::AddSculptedTube(this, DriverVisualPivot, ArmRings, 12, FVector::ZeroVector, CleanCharcoalMat, true);
+		FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 3.8f, SeatOffset + FVector(37.5f, Side * 11.0f, 25.5f), FVector(1.1f, 0.9f, 0.85f), SkinMat);
+	}
 
-	// Floppy red-and-white Santa hat
-	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 10.2f, 2.6f, 18, 8, HeadPos + FVector(0.0f, 0.0f, 9.0f), FRotator(-8.0f, 0.0f, 0.0f), SantaFleeceMat);
-	FGTAMeshHelper::AddCone(this, DriverVisualPivot, 9.8f, 18.0f, HeadPos + FVector(-4.0f, -2.0f, 18.0f), FRotator(-28.0f, 0.0f, -14.0f), SantaRedMat);
-	FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 3.6f, HeadPos + FVector(-14.0f, -6.0f, 21.0f), FVector::OneVector, SantaFleeceMat);
+	// Neck & high-res sculpted mid-70s Pappy head (chin at HeadBase.Z + 2.5, eyes at +16.25, crown at +28.0)
+	const FVector HeadBase = SeatOffset + FVector(1.0f, 0.0f, 41.0f);
+	FGTAMeshHelper::AddCylinder(this, DriverVisualPivot, 5.9f, 9.5f, HeadBase + FVector(0.0f, 0.0f, 3.5f), FRotator::ZeroRotator, SkinWarmShadowMat);
+	FGTAMeshHelper::AddSculptedHeadMesh(this, DriverVisualPivot, HeadBase, 1.0f, SkinMat);
+
+	// Recessed living eyes, brows & OPEN brushed-gold wire-frame glasses (no opaque disks!)
+	for (int32 Side : { -1, 1 })
+	{
+		const float SY = Side * 3.35f;
+		FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 1.48f, HeadBase + FVector(9.55f, SY, 16.25f), FVector(0.88f, 1.0f, 0.96f), EyeScleraMat);
+		FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 0.82f, HeadBase + FVector(10.42f, SY, 16.25f), FVector(0.60f, 1.0f, 1.0f), EyeIrisMat);
+		FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 0.42f, HeadBase + FVector(10.72f, SY, 16.25f), FVector(0.55f, 1.0f, 1.0f), EyePupilMat);
+
+		UProceduralMeshComponent* Rim = FGTAMeshHelper::AddTorus(
+			this, DriverVisualPivot, 2.85f, 0.23f, 20, 6,
+			HeadBase + FVector(12.65f, Side * 3.65f, 16.20f), FRotator(90.0f, Side * -5.0f, 0.0f), WireFrameMat);
+		if (Rim)
+		{
+			Rim->SetRelativeScale3D(FVector(1.0f, 1.08f, 0.88f));
+		}
+		FGTAMeshHelper::AddBox(this, DriverVisualPivot, FVector(11.5f, 0.38f, 0.38f), HeadBase + FVector(6.0f, Side * 8.2f, 16.45f), FRotator(0.0f, Side * 12.0f, 0.0f), WireFrameMat);
+		FGTAMeshHelper::AddBox(this, DriverVisualPivot, FVector(1.1f, 3.8f, 0.95f), HeadBase + FVector(10.7f, SY, 19.1f), FRotator(0.0f, Side * -6.0f, Side * -6.0f), HairSilverMat);
+
+		// Sweeping white mustache wing
+		const TArray<FSculptRing> Wing = {
+			{ HeadBase + FVector(11.3f, Side * 0.3f, 9.15f), 1.05f, 1.10f, 0.0f, 0.0f, 0.12f, 4.0f, 0.0f },
+			{ HeadBase + FVector(10.7f, Side * 2.6f, 8.45f), 0.98f, 0.92f, 0.0f, 0.0f, 0.12f, 4.0f, 1.2f },
+			{ HeadBase + FVector( 9.2f, Side * 4.2f, 7.00f), 0.35f, 0.35f, 0.0f, 0.0f, 0.05f, 4.0f, 2.4f }
+		};
+		FGTAMeshHelper::AddSculptedTube(this, DriverVisualPivot, Wing, 10, FVector::ZeroVector, WhiteBeardMat, true);
+	}
+	FGTAMeshHelper::AddBox(this, DriverVisualPivot, FVector(0.45f, 2.0f, 0.38f), HeadBase + FVector(12.8f, 0.0f, 16.8f), FRotator::ZeroRotator, WireFrameMat);
+
+	// Sculpted white goatee & salt-and-pepper side/back hair
+	const TArray<FSculptRing> SeatedGoatee = {
+		{ HeadBase + FVector(9.65f, 0.0f, 5.4f), 2.0f, 3.1f, 0.0f, 0.0f, 0.18f, 5.0f, 0.0f },
+		{ HeadBase + FVector(9.80f, 0.0f, 3.5f), 2.2f, 3.1f, 0.0f, 0.0f, 0.20f, 5.0f, 1.0f },
+		{ HeadBase + FVector(8.50f, 0.0f, 1.2f), 1.1f, 1.5f, 0.0f, 0.0f, 0.12f, 4.0f, 2.0f }
+	};
+	FGTAMeshHelper::AddSculptedTube(this, DriverVisualPivot, SeatedGoatee, 12, FVector::ZeroVector, WhiteBeardMat, true);
+
+	for (int32 i = 0; i < 12; ++i)
+	{
+		const float Ang = FMath::DegreesToRadians(72.0f + (static_cast<float>(i) / 11.0f) * 216.0f);
+		UMaterialInstanceDynamic* LockMat = (i % 2 == 0) ? HairDarkSaltMat : HairSilverMat;
+		FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 2.4f, HeadBase + FVector(FMath::Cos(Ang) * 10.2f, FMath::Sin(Ang) * 9.5f, 18.2f), FVector(0.95f, 0.95f, 1.45f), LockMat);
+	}
+
+	// Draped plush red-and-white Santa hat
+	const FVector HatBase = HeadBase + FVector(-1.0f, 0.0f, 22.6f);
+	FGTAMeshHelper::AddTorus(this, DriverVisualPivot, 10.2f, 2.45f, 20, 8, HatBase + FVector(0.8f, 0.0f, 0.4f), FRotator(-9.0f, 0.0f, 0.0f), SantaFleeceMat);
+	const TArray<FSculptRing> SeatedHatRings = {
+		{ HatBase + FVector(  0.6f,  0.0f,  1.2f), 10.1f, 9.5f,  -9.0f,   0.0f, 0.35f, 5.0f, 0.0f },
+		{ HatBase + FVector( -1.6f, -0.7f,  8.2f),  8.7f, 8.1f, -20.0f,  -9.0f, 0.60f, 5.0f, 1.5f },
+		{ HatBase + FVector( -6.0f, -2.2f, 14.5f),  6.2f, 5.8f, -42.0f, -18.0f, 0.55f, 4.0f, 3.0f },
+		{ HatBase + FVector(-12.2f, -4.4f, 17.0f),  3.6f, 3.4f, -72.0f, -21.0f, 0.35f, 4.0f, 4.5f },
+		{ HatBase + FVector(-17.8f, -6.5f, 14.5f),  1.2f, 1.1f, -104.0f,-16.0f, 0.10f, 3.0f, 6.0f }
+	};
+	FGTAMeshHelper::AddSculptedTube(this, DriverVisualPivot, SeatedHatRings, 16, FVector::ZeroVector, SantaRedMat, true);
+	FGTAMeshHelper::AddSphere(this, DriverVisualPivot, 3.4f, HatBase + FVector(-19.5f, -7.2f, 13.0f), FVector::OneVector, SantaFleeceMat);
 }
 
 void AVintageVWVehicle::Tick(float DeltaSeconds)
