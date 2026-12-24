@@ -106,9 +106,10 @@ func _process(delta: float) -> void:
 		var target_yaw := sin(_time * 0.6) * 0.08
 		for node in get_tree().get_nodes_in_group("pappy"):
 			if node is Node3D:
-				var d := global_position.distance_to(node.global_position)
+				var n3d := node as Node3D
+				var d := global_position.distance_to(n3d.global_position)
 				if d < 12.0:
-					var rel := node.global_position - global_position
+					var rel := n3d.global_position - global_position
 					target_yaw = clampf(atan2(rel.x, rel.z), -0.85, 0.85)
 		_head_pivot.rotation.y = lerpf(_head_pivot.rotation.y, target_yaw, clampf(delta * 5.0, 0.0, 1.0))
 
