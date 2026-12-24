@@ -2,8 +2,8 @@ extends CharacterBody3D
 class_name HOAPatrolCart
 ## Comedic low-speed HOA Security Golf Cart pursuer.
 ## Patrols the Estate Sale cul-de-sac when Polite Heat is 0, chases Pappy's VW
-## with flashing amber lightbar & polite shoutouts when Heat >= 1, and happily stops
-## for Glazed Donut Boxes or Pappy's Dad-Story Filibuster!
+## with flashing amber lightbar, bouncing guard waving citation clipboard,
+## spinning/steering wheels, and happily stops for Glazed Donut Boxes or Dad Stories!
 
 @export var patrol_waypoints: Array[Vector3] = []
 @export var patrol_speed: float = 4.6
@@ -11,11 +11,21 @@ class_name HOAPatrolCart
 @export var citation_range: float = 5.4
 
 var _visual: Node3D
+var _body_pivot: Node3D
 var _lightbar: Node3D
+var _beacon_light: OmniLight3D
+var _guard_pivot: Node3D
+var _guard_head: Node3D
+var _guard_right_arm: Node3D
+var _steer_pivots: Array[Node3D] = []
+var _spin_pivots: Array[Node3D] = []
+
 var _waypoint_idx: int = 0
 var _freeze_timer: float = 0.0
 var _shout_cooldown: float = 3.0
 var _donut_shout_done: bool = false
+var _anim_time: float = 0.0
+var _prev_yaw: float = 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 const CHASE_SHOUTS: Array[String] = [
@@ -39,7 +49,23 @@ func _ready() -> void:
 
 	_visual = MeshFactory.build_hoa_golf_cart_model()
 	add_child(_visual)
-	_lightbar = _visual.get_node_or_null("AmberLightbar") as Node3D
+	_body_pivot = _visual.find_child("BodyPivot", true, false) as Node3D
+	_lightbar = _visual.find_child("AmberLightbar", true, false) as Node3D
+	_beacon_light = _visual.find_child("BeaconLight", true, false) as OmniLight3D
+	_guard_pivot = _visual.find_child("GuardPivot", true, false) as Node3D
+	_guard_head = _visual.find_child("GuardHead", true, false) as Node3D
+	_guard_right_arm = _visual.find_child("GuardRightArm", true, false) as Node3D
+
+	var wheels := _visual.find_child("Wheels", true, false) as Node3D
+	if wheels != null:
+		for i in range(4):
+			var st := wheels.get_node_or_null("WheelSteer_%d" % i) as Node3D
+			var sp := wheels.find_child("WheelSpin_%d" % i, true, false) as Node3D
+			if st != null:
+				_steer_pivots.append(st)
+			if sp != null:
+				_spin_pivots.append(sp)
+	_prev_yaw = rotation.y
 
 
 func apply_dad_story_freeze(duration: float) -> void:
@@ -48,21 +74,27 @@ func apply_dad_story_freeze(duration: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_anim_time += delta
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
 	_shout_cooldown = maxf(_shout_cooldown - delta, 0.0)
 
-	# Spin amber security beacon faster during active Polite Heat pursuit
+	# Spin amber security beacon faster & flash light brighter during active Polite Heat pursuit
+	var is_chasing := HeatManager.current_stars > 0 and _freeze_timer <= 0.0
 	if _lightbar != null:
-		var spin := 10.0 if HeatManager.current_stars > 0 else 2.2
+		var spin := 11.5 if is_chasing else 2.2
 		_lightbar.rotation.y += delta * spin
+	if _beacon_light != null:
+		var pulse := 0.5 + 0.5 * sin(_anim_time * (14.0 if is_chasing else 3.0))
+		_beacon_light.light_energy = (1.6 + pulse * 1.8) if is_chasing else (0.5 + pulse * 0.4)
 
 	if _freeze_timer > 0.0:
 		_freeze_timer -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
 		move_and_slide()
+		_animate_cart_and_guard(delta, false, true, false)
 		return
 
 	# Check for nearby Glazed Donut Box distraction!
@@ -78,6 +110,7 @@ func _physics_process(delta: float) -> void:
 				_donut_shout_done = true
 				HeatManager.broadcast_shoutout("HOA Guard", "Ooh, fresh glazed donuts! Dispatch, taking a quick 10-second break...")
 		move_and_slide()
+		_animate_cart_and_guard(delta, false, false, true)
 		return
 	else:
 		_donut_shout_done = false
@@ -104,6 +137,52 @@ func _physics_process(delta: float) -> void:
 		_do_patrol(delta)
 
 	move_and_slide()
+	_animate_cart_and_guard(delta, HeatManager.current_stars > 0, false, false)
+
+
+func _animate_cart_and_guard(delta: float, chasing: bool, listening_to_story: bool, eating_donuts: bool) -> void:
+	var horiz_spd := Vector2(velocity.x, velocity.z).length()
+	var yaw_rate := wrapf(rotation.y - _prev_yaw, -PI, PI) / maxf(delta, 0.001)
+	_prev_yaw = rotation.y
+
+	# Spin & steer golf cart wheels
+	if horiz_spd > 0.08:
+		var spin_step := (horiz_spd / 0.28) * delta
+		for sp in _spin_pivots:
+			sp.rotation.x -= spin_step
+	var steer_ang := clampf(yaw_rate * 0.24, -0.45, 0.45)
+	for i in range(mini(_steer_pivots.size(), 2)):
+		_steer_pivots[i].rotation.y = lerpf(_steer_pivots[i].rotation.y, steer_ang, clampf(delta * 8.0, 0.0, 1.0))
+
+	# Bouncy golf cart chassis & cornering lean
+	if _body_pivot != null:
+		var bounce := sin(_anim_time * 13.0) * clampf(horiz_spd / 8.0, 0.0, 1.0) * 0.032
+		_body_pivot.position.y = lerpf(_body_pivot.position.y, bounce, clampf(delta * 10.0, 0.0, 1.0))
+		_body_pivot.rotation.z = lerpf(_body_pivot.rotation.z, clampf(-yaw_rate * 0.07, -0.14, 0.14), clampf(delta * 7.0, 0.0, 1.0))
+
+	# Articulated HOA Security Guard character animation!
+	if _guard_pivot != null:
+		var seat_bounce := sin(_anim_time * 13.0 - 0.4) * clampf(horiz_spd / 8.0, 0.0, 1.0) * 0.04
+		_guard_pivot.position.y = 0.94 + seat_bounce
+	if _guard_head != null:
+		if listening_to_story:
+			# Intently nodding along to Pappy's flat-four VW repair story!
+			_guard_head.rotation.x = sin(_anim_time * 5.2) * 0.22
+			_guard_head.rotation.y = sin(_anim_time * 1.4) * 0.18
+		elif eating_donuts:
+			_guard_head.rotation.x = 0.24 + sin(_anim_time * 7.5) * 0.10
+			_guard_head.rotation.y = sin(_anim_time * 2.2) * 0.14
+		else:
+			_guard_head.rotation.x = lerpf(_guard_head.rotation.x, 0.0, clampf(delta * 6.0, 0.0, 1.0))
+			_guard_head.rotation.y = lerpf(_guard_head.rotation.y, clampf(yaw_rate * 0.22, -0.45, 0.45), clampf(delta * 6.0, 0.0, 1.0))
+	if _guard_right_arm != null:
+		if chasing:
+			# Frantically waving the HOA Citation Clipboard overhead!
+			_guard_right_arm.rotation.x = lerpf(_guard_right_arm.rotation.x, 2.15 + sin(_anim_time * 12.0) * 0.35, clampf(delta * 9.0, 0.0, 1.0))
+			_guard_right_arm.rotation.z = lerpf(_guard_right_arm.rotation.z, -0.35 + cos(_anim_time * 12.0) * 0.22, clampf(delta * 9.0, 0.0, 1.0))
+		else:
+			_guard_right_arm.rotation.x = lerpf(_guard_right_arm.rotation.x, 0.90, clampf(delta * 6.0, 0.0, 1.0))
+			_guard_right_arm.rotation.z = lerpf(_guard_right_arm.rotation.z, -0.24, clampf(delta * 6.0, 0.0, 1.0))
 
 
 func _do_patrol(delta: float) -> void:

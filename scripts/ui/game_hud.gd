@@ -104,7 +104,7 @@ func update_runtime_telemetry(pappy: PappyController, active_vehicle: VintageVWC
 		_vehicle_hud_panel.visible = false
 		var prompt := pappy.get_nearby_prompt() if pappy != null else ""
 		if prompt.is_empty():
-			prompt = "[WASD] Walk  |  [E] Interact  |  [Q] Donuts  |  [R] Dad Story  |  [T] Chill Tea  |  [M] Homestead & Shop  |  Drag: Camera"
+			prompt = "[WASD] Walk  |  [E] Interact  |  [Q] Donuts  |  [R] Dad Story  |  [T] Chill Tea  |  [M] Menu  |  [F3] Graphics"
 		_prompt_label.text = prompt
 		_prompt_panel.visible = true
 
