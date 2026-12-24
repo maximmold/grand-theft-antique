@@ -123,6 +123,89 @@ public:
 		UMaterialInterface* Material,
 		const FName& Name = NAME_None);
 
+	/** Longitudinal cross-section station for true 3D variable-width sculpted vehicle hulls (tapered VW Beetle hoods, domed roofs, bowed Bus noses). */
+	struct FCarHullStation
+	{
+		float X = 0.0f;
+		float BottomZ = 24.0f;
+		float TopZ = 84.0f;
+		float BottomHalfY = 58.0f;
+		float MidHalfY = 66.0f;
+		float TopHalfY = 48.0f;
+		float CrownLiftZ = 6.0f;
+		float BowX = 0.0f;
+	};
+
+	/** Lofts a variable-width 3D sculpted vehicle body shell across longitudinal stations with curved crown, horizontal bow, and smooth normals. */
+	static UProceduralMeshComponent* AddVariableWidthHull(
+		AActor* Owner, USceneComponent* Parent,
+		const TArray<FCarHullStation>& Stations,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		bool bCapEnds = true,
+		const FName& Name = NAME_None);
+
+	/** Sculpted domed VW wheel-arch fender with a true open circular wheel-well cutout curving over the tire. */
+	static UProceduralMeshComponent* AddWheelArchFender(
+		AActor* Owner, USceneComponent* Parent,
+		float WheelCenterX, float WheelCenterZ,
+		float ArchRadiusCm,
+		float OuterFrontCm, float OuterTopCm, float OuterRearCm,
+		float InnerYCm, float OuterYCm,
+		float SideSign,
+		int32 ArchSegs,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
+	/** Batches multiple ruffled, multi-lobed leaf clusters into a single high-performance ProceduralMeshComponent for lush deciduous trees & shrubs. */
+	static UProceduralMeshComponent* AddBatchedFoliageCanopy(
+		AActor* Owner, USceneComponent* Parent,
+		const TArray<FVector>& ClusterCenters,
+		const TArray<float>& ClusterRadii,
+		int32 Seed,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
+	/** Scalloped, star-fluted evergreen pine bough tier with drooping jagged needle tips (replaces smooth cones). */
+	static UProceduralMeshComponent* AddPineBoughTier(
+		AActor* Owner, USceneComponent* Parent,
+		float BottomRadiusCm, float TopRadiusCm, float HeightCm,
+		int32 BoughCount, float DroopCm, int32 Seed,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
+	/** Arched, drooping feathered palm frond with curved central spine and V-folded tapered leaflets. */
+	static UProceduralMeshComponent* AddPalmFrond(
+		AActor* Owner, USceneComponent* Parent,
+		float LengthCm, float MaxWidthCm, float ArchHeightCm, float TipDroopCm,
+		int32 LeafletPairs,
+		const FVector& RelLocation, const FRotator& RelRotation,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
+	/** Batches hundreds of curved, tapered 3D meadow grass blades into a single fast ProceduralMeshComponent (no collision). */
+	static UProceduralMeshComponent* AddGrassPatchMesh(
+		AActor* Owner, USceneComponent* Parent,
+		float HalfExtentX, float HalfExtentY,
+		int32 TuftCount, int32 BladesPerTuft,
+		float MinHeightCm, float MaxHeightCm,
+		int32 Seed,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
+	/** Batches clusters of tiny 3D wildflower blooms across a meadow patch in a single ProceduralMeshComponent. */
+	static UProceduralMeshComponent* AddWildflowerPatchMesh(
+		AActor* Owner, USceneComponent* Parent,
+		float HalfExtentX, float HalfExtentY,
+		int32 FlowerCount, float StemHeightCm, float BloomRadiusCm,
+		int32 Seed,
+		const FVector& RelLocation,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
 	/** Builds a rolling hillside / valley terrain heightfield patch with smooth normals and physics collision. */
 	static UProceduralMeshComponent* AddRollingHillRing(
 		AActor* Owner, USceneComponent* Parent,

@@ -728,6 +728,697 @@ UProceduralMeshComponent* FGTAMeshHelper::AddSculptedHeadMesh(
 	return PMC;
 }
 
+UProceduralMeshComponent* FGTAMeshHelper::AddVariableWidthHull(
+	AActor* Owner, USceneComponent* Parent,
+	const TArray<FCarHullStation>& Stations,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	bool bCapEnds,
+	const FName& Name)
+{
+	if (!Owner || !Parent || Stations.Num() < 2)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("SculptCarHull")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	// 18 points around each smooth closed cross-section (bottom -> right side -> curved dome crown -> left side -> bottom)
+	constexpr int32 RingPts = 18;
+	const int32 Stride = RingPts + 1;
+	const int32 NumSt = Stations.Num();
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+	TArray<FVector> StationCenters;
+	StationCenters.Reserve(NumSt);
+
+	auto EvalCrossSection = [](const FCarHullStation& S, float T) -> FVector
+	{
+		// T in [0, 1] wraps smoothly counter-clockwise around the cross-section:
+		// 0.00 = bottom-center, 0.25 = right-mid, 0.50 = top-crown-center, 0.75 = left-mid, 1.00 = bottom-center
+		const float Ang = T * TWO_PI; // 0 = -Z, PI/2 = +Y, PI = +Z, 3PI/2 = -Y
+		const float SinA = FMath::Sin(Ang); // Y sign (-1 .. +1)
+		const float CosA = -FMath::Cos(Ang); // -1 = bottom, 0 = mid, +1 = top
+
+		const float MidZ = 0.5f * (S.BottomZ + S.TopZ);
+		const float HalfZ = FMath::Max(0.5f, 0.5f * (S.TopZ - S.BottomZ));
+		const float AbsS = FMath::Abs(SinA);
+		const float SignS = (SinA >= 0.0f) ? 1.0f : -1.0f;
+
+		// Smoothly blend half-width from bottom -> mid -> top
+		float HalfY = S.MidHalfY;
+		if (CosA < 0.0f)
+		{
+			const float U = -CosA; // 0 at mid, 1 at bottom
+			HalfY = FMath::Lerp(S.MidHalfY, S.BottomHalfY, U * U);
+		}
+		else
+		{
+			const float U = CosA; // 0 at mid, 1 at top
+			HalfY = FMath::Lerp(S.MidHalfY, S.TopHalfY, FMath::Pow(U, 1.35f));
+		}
+
+		// Superellipse shaping gives realistic automotive rounded corners instead of oval blobs
+		const float ShapedSin = SignS * FMath::Pow(AbsS, 0.78f);
+		const float ShapedCos = ((CosA >= 0.0f) ? 1.0f : -1.0f) * FMath::Pow(FMath::Abs(CosA), 0.78f);
+
+		const float Y = ShapedSin * HalfY;
+		float Z = MidZ + ShapedCos * HalfZ;
+		if (CosA > 0.0f)
+		{
+			// Upward dome crown peaking smoothly across centerline (Y=0)
+			const float CenterWeight = FMath::Max(0.0f, 1.0f - AbsS * AbsS);
+			Z += S.CrownLiftZ * CenterWeight * CosA;
+		}
+		// Horizontal bow (e.g., curved VW Microbus front nose or rounded Beetle beak)
+		const float BowWeight = FMath::Max(0.0f, 1.0f - AbsS * AbsS);
+		const float X = S.X + S.BowX * BowWeight;
+		return FVector(X, Y, Z);
+	};
+
+	for (int32 r = 0; r < NumSt; ++r)
+	{
+		const FCarHullStation& S = Stations[r];
+		StationCenters.Add(FVector(S.X, 0.0f, 0.5f * (S.BottomZ + S.TopZ)));
+		const float VCoord = static_cast<float>(r) / FMath::Max(1, NumSt - 1);
+		for (int32 p = 0; p <= RingPts; ++p)
+		{
+			const float UCoord = static_cast<float>(p) / static_cast<float>(RingPts);
+			Verts.Add(EvalCrossSection(S, UCoord));
+			UVs.Add(FVector2D(UCoord, VCoord));
+		}
+	}
+
+	for (int32 r = 0; r < NumSt - 1; ++r)
+	{
+		const FVector MidCenter = 0.5f * (StationCenters[r] + StationCenters[r + 1]);
+		for (int32 p = 0; p < RingPts; ++p)
+		{
+			const int32 A = r * Stride + p;
+			const int32 B = r * Stride + p + 1;
+			const int32 C = (r + 1) * Stride + p;
+			const int32 D = (r + 1) * Stride + p + 1;
+			const FVector Mid = (Verts[A] + Verts[B] + Verts[C] + Verts[D]) * 0.25f;
+			const FVector OutHint = (Mid - MidCenter).GetSafeNormal(0.001f, FVector::UpVector);
+			PushOutwardTri(Tris, Verts, A, C, D, OutHint);
+			PushOutwardTri(Tris, Verts, A, D, B, OutHint);
+		}
+	}
+
+	if (bCapEnds)
+	{
+		// Start cap (station 0)
+		const FVector StartDir = (StationCenters[0] - StationCenters[1]).GetSafeNormal(0.001f, -FVector::ForwardVector);
+		const FVector StartCenter(Stations[0].X + Stations[0].BowX, 0.0f, 0.5f * (Stations[0].BottomZ + Stations[0].TopZ));
+		const int32 StartCenterIdx = Verts.Add(StartCenter);
+		UVs.Add(FVector2D(0.5f, 0.0f));
+		for (int32 p = 0; p < RingPts; ++p)
+		{
+			PushOutwardTri(Tris, Verts, StartCenterIdx, p, p + 1, StartDir);
+		}
+
+		// End cap (last station)
+		const int32 LastR = NumSt - 1;
+		const FVector EndDir = (StationCenters[LastR] - StationCenters[LastR - 1]).GetSafeNormal(0.001f, FVector::ForwardVector);
+		const FVector EndCenter(Stations[LastR].X + Stations[LastR].BowX, 0.0f, 0.5f * (Stations[LastR].BottomZ + Stations[LastR].TopZ));
+		const int32 EndCenterIdx = Verts.Add(EndCenter);
+		UVs.Add(FVector2D(0.5f, 1.0f));
+		const int32 Base = LastR * Stride;
+		for (int32 p = 0; p < RingPts; ++p)
+		{
+			PushOutwardTri(Tris, Verts, EndCenterIdx, Base + p, Base + p + 1, EndDir);
+		}
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddWheelArchFender(
+	AActor* Owner, USceneComponent* Parent,
+	float WheelCenterX, float WheelCenterZ,
+	float ArchRadiusCm,
+	float OuterFrontCm, float OuterTopCm, float OuterRearCm,
+	float InnerYCm, float OuterYCm,
+	float SideSign,
+	int32 ArchSegs,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || ArchSegs < 6)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("VWFender")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(FVector::ZeroVector);
+	PMC->SetupAttachment(Parent);
+
+	// 5 profile points across the fender cross-section at each arch angle:
+	// 0 = inner wheel-well arch lip, 1 = outer wheel-well arch lip, 2 = outer rounded fender shoulder,
+	// 3 = high domed fender crest, 4 = inner body attachment seam
+	constexpr int32 ProfPts = 5;
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	const float FenderThickY = FMath::Max(2.0f, OuterYCm - InnerYCm);
+
+	for (int32 i = 0; i <= ArchSegs; ++i)
+	{
+		const float U = static_cast<float>(i) / static_cast<float>(ArchSegs);
+		// Sweep from slightly below front axle (-10 deg) over crown (90 deg) to rear (190 deg)
+		const float Ang = FMath::DegreesToRadians(FMath::Lerp(-10.0f, 190.0f, U));
+		const float CosA = FMath::Cos(Ang);
+		const float SinA = FMath::Sin(Ang);
+
+		// Asymmetric teardrop outer radius: long sweeping front/rear tail + plump rounded crown
+		float OuterR = OuterTopCm;
+		if (CosA >= 0.0f)
+		{
+			OuterR = FMath::Lerp(OuterTopCm, OuterFrontCm, CosA * CosA);
+		}
+		else
+		{
+			OuterR = FMath::Lerp(OuterTopCm, OuterRearCm, CosA * CosA);
+		}
+
+		// Gently tuck outer fender width slightly inward at the extreme front & rear tips (authentic Beetle taper!)
+		const float TipTuck = 1.0f - 0.16f * (CosA * CosA);
+		const float EffOuterY = InnerYCm + FenderThickY * TipTuck;
+		const float EffMidY = InnerYCm + FenderThickY * (0.52f * TipTuck);
+
+		// Arch opening follows a clean circle around wheel center
+		const float InnerLipR = ArchRadiusCm;
+		const float OuterLipR = ArchRadiusCm + 2.6f;
+		const float ShoulderR = FMath::Lerp(OuterLipR, OuterR, 0.58f);
+		const float CrestR = OuterR;
+		const float BodySeamR = FMath::Lerp(OuterLipR, OuterR, 0.88f);
+
+		const FVector P0(WheelCenterX + CosA * InnerLipR,  SideSign * (InnerYCm + 1.0f),          WheelCenterZ + SinA * InnerLipR);
+		const FVector P1(WheelCenterX + CosA * OuterLipR,  SideSign * EffOuterY,                   WheelCenterZ + SinA * OuterLipR);
+		const FVector P2(WheelCenterX + CosA * ShoulderR,  SideSign * (EffOuterY + 1.4f),          WheelCenterZ + SinA * ShoulderR);
+		const FVector P3(WheelCenterX + CosA * CrestR,     SideSign * EffMidY,                     WheelCenterZ + SinA * CrestR);
+		const FVector P4(WheelCenterX + CosA * BodySeamR,  SideSign * (InnerYCm - 2.0f),           WheelCenterZ + SinA * BodySeamR);
+
+		Verts.Add(P0); UVs.Add(FVector2D(U, 0.00f));
+		Verts.Add(P1); UVs.Add(FVector2D(U, 0.25f));
+		Verts.Add(P2); UVs.Add(FVector2D(U, 0.50f));
+		Verts.Add(P3); UVs.Add(FVector2D(U, 0.78f));
+		Verts.Add(P4); UVs.Add(FVector2D(U, 1.00f));
+	}
+
+	const FVector RefCenter(WheelCenterX, SideSign * (InnerYCm - 4.0f), WheelCenterZ);
+	for (int32 i = 0; i < ArchSegs; ++i)
+	{
+		const int32 RowA = i * ProfPts;
+		const int32 RowB = (i + 1) * ProfPts;
+		for (int32 p = 0; p < ProfPts - 1; ++p)
+		{
+			const int32 A = RowA + p;
+			const int32 B = RowA + p + 1;
+			const int32 C = RowB + p;
+			const int32 D = RowB + p + 1;
+			const FVector Mid = (Verts[A] + Verts[B] + Verts[C] + Verts[D]) * 0.25f;
+			FVector OutHint = (Mid - RefCenter).GetSafeNormal(0.001f, FVector::UpVector);
+			if (p == 0)
+			{
+				// Inner wheelhouse underside faces downward toward the tire
+				OutHint = -OutHint;
+			}
+			PushOutwardTri(Tris, Verts, A, C, D, OutHint);
+			PushOutwardTri(Tris, Verts, A, D, B, OutHint);
+		}
+	}
+
+	// Close the front and rear bottom fender tips so there are zero open edges
+	auto CloseEnd = [&](int32 RowBase, const FVector& OutDir)
+	{
+		PushOutwardTri(Tris, Verts, RowBase + 0, RowBase + 1, RowBase + 2, OutDir);
+		PushOutwardTri(Tris, Verts, RowBase + 0, RowBase + 2, RowBase + 3, OutDir);
+		PushOutwardTri(Tris, Verts, RowBase + 0, RowBase + 3, RowBase + 4, OutDir);
+	};
+	CloseEnd(0, FVector(0.5f, 0.0f, -1.0f).GetSafeNormal());
+	CloseEnd(ArchSegs * ProfPts, FVector(-0.5f, 0.0f, -1.0f).GetSafeNormal());
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddBatchedFoliageCanopy(
+	AActor* Owner, USceneComponent* Parent,
+	const TArray<FVector>& ClusterCenters,
+	const TArray<float>& ClusterRadii,
+	int32 Seed,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || ClusterCenters.Num() == 0 || ClusterCenters.Num() != ClusterRadii.Num())
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("FoliageCanopy")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	const int32 LatSteps = 6;
+	const int32 LonSteps = 10;
+	const int32 Stride = LonSteps + 1;
+
+	for (int32 c = 0; c < ClusterCenters.Num(); ++c)
+	{
+		const FVector Center = ClusterCenters[c];
+		const float Rad = ClusterRadii[c];
+		const float CSeed = static_cast<float>(Seed + c * 17);
+		const int32 BaseVert = Verts.Num();
+
+		for (int32 la = 0; la <= LatSteps; ++la)
+		{
+			const float Phi = (static_cast<float>(la) / static_cast<float>(LatSteps)) * PI;
+			const float SinP = FMath::Sin(Phi);
+			const float CosP = FMath::Cos(Phi);
+			for (int32 lo = 0; lo <= LonSteps; ++lo)
+			{
+				const float Theta = (static_cast<float>(lo) / static_cast<float>(LonSteps)) * TWO_PI;
+				const FVector Dir(SinP * FMath::Cos(Theta), SinP * FMath::Sin(Theta), CosP);
+				// Crisp multi-frequency ruffled leaf-cluster silhouette (breaks up any sphere look!)
+				const float LeafRuffle =
+					FMath::Sin(Dir.X * 5.2f + CSeed) * FMath::Cos(Dir.Y * 4.8f - CSeed * 0.6f) * 0.24f
+					+ FMath::Sin(Dir.Z * 6.4f + CSeed * 1.3f) * 0.14f
+					+ FMath::Cos((Dir.X + Dir.Y) * 7.5f + CSeed * 2.1f) * 0.10f;
+				const float R = Rad * (1.0f + LeafRuffle);
+				// Slightly flattened wide leafy cluster with gently lifted sunlit top
+				const FVector P(Center.X + Dir.X * R * 1.12f, Center.Y + Dir.Y * R * 1.12f, Center.Z + Dir.Z * R * 0.78f);
+				Verts.Add(P);
+				UVs.Add(FVector2D(static_cast<float>(lo) / LonSteps, static_cast<float>(la) / LatSteps));
+			}
+		}
+
+		for (int32 la = 0; la < LatSteps; ++la)
+		{
+			for (int32 lo = 0; lo < LonSteps; ++lo)
+			{
+				const int32 A = BaseVert + la * Stride + lo;
+				const int32 B = BaseVert + la * Stride + lo + 1;
+				const int32 C = BaseVert + (la + 1) * Stride + lo;
+				const int32 D = BaseVert + (la + 1) * Stride + lo + 1;
+				const FVector Mid = (Verts[A] + Verts[B] + Verts[C] + Verts[D]) * 0.25f;
+				const FVector OutHint = (Mid - Center).GetSafeNormal(0.001f, FVector::UpVector);
+				PushOutwardTri(Tris, Verts, A, B, D, OutHint);
+				PushOutwardTri(Tris, Verts, A, D, C, OutHint);
+			}
+		}
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddPineBoughTier(
+	AActor* Owner, USceneComponent* Parent,
+	float BottomRadiusCm, float TopRadiusCm, float HeightCm,
+	int32 BoughCount, float DroopCm, int32 Seed,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || BoughCount < 5)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("PineBoughTier")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	const int32 Rings = 5;
+	const int32 RadialSegs = BoughCount * 2; // Alternating protruding bough tips & recessed gaps
+	const int32 Stride = RadialSegs + 1;
+	const float FSeed = static_cast<float>(Seed);
+
+	for (int32 r = 0; r <= Rings; ++r)
+	{
+		const float V = static_cast<float>(r) / static_cast<float>(Rings); // 0 = bottom rim, 1 = apex
+		const float BaseR = FMath::Lerp(BottomRadiusCm, TopRadiusCm, FMath::Pow(V, 0.85f));
+		const float BaseZ = V * HeightCm;
+
+		for (int32 s = 0; s <= RadialSegs; ++s)
+		{
+			const float U = static_cast<float>(s) / static_cast<float>(RadialSegs);
+			const float Ang = U * TWO_PI + FSeed * 0.43f;
+			const bool bIsTip = (s % 2 == 0);
+			const float Jitter = FMath::Sin(static_cast<float>(s) * 2.7f + FSeed) * 0.12f;
+
+			// Star-fluted jagged bough tips along the lower rim tapering smoothly toward the trunk top
+			const float ScallopStrength = (1.0f - V * 0.72f);
+			const float TipMult = bIsTip ? (1.16f + Jitter) : (0.64f + Jitter * 0.5f);
+			const float EffR = BaseR * FMath::Lerp(1.0f, TipMult, ScallopStrength);
+			const float EffZ = BaseZ - (bIsTip ? DroopCm : DroopCm * 0.22f) * FMath::Pow(1.0f - V, 1.5f);
+
+			Verts.Add(FVector(FMath::Cos(Ang) * EffR, FMath::Sin(Ang) * EffR, EffZ));
+			UVs.Add(FVector2D(U, V));
+		}
+	}
+
+	const FVector MidRef(0.0f, 0.0f, HeightCm * 0.38f);
+	for (int32 r = 0; r < Rings; ++r)
+	{
+		for (int32 s = 0; s < RadialSegs; ++s)
+		{
+			const int32 BL = r * Stride + s;
+			const int32 BR = r * Stride + s + 1;
+			const int32 TL = (r + 1) * Stride + s;
+			const int32 TR = (r + 1) * Stride + s + 1;
+			const FVector Mid = (Verts[BL] + Verts[BR] + Verts[TL] + Verts[TR]) * 0.25f;
+			const FVector OutHint = (Mid - MidRef).GetSafeNormal(0.001f, FVector::UpVector);
+			PushOutwardTri(Tris, Verts, BL, TL, TR, OutHint);
+			PushOutwardTri(Tris, Verts, BL, TR, BR, OutHint);
+		}
+	}
+
+	// Underside shadow cap so looking up from underneath the pine looks solid & rich
+	const int32 UnderIdx = Verts.Add(FVector(0.0f, 0.0f, HeightCm * 0.18f));
+	UVs.Add(FVector2D(0.5f, 0.0f));
+	for (int32 s = 0; s < RadialSegs; ++s)
+	{
+		PushOutwardTri(Tris, Verts, UnderIdx, s, s + 1, -FVector::UpVector);
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddPalmFrond(
+	AActor* Owner, USceneComponent* Parent,
+	float LengthCm, float MaxWidthCm, float ArchHeightCm, float TipDroopCm,
+	int32 LeafletPairs,
+	const FVector& RelLocation, const FRotator& RelRotation,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || LeafletPairs < 4)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("PalmFrond")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetRelativeRotation(RelRotation);
+	PMC->SetupAttachment(Parent);
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	auto EvalSpine = [&](float T) -> FVector
+	{
+		const float X = T * LengthCm;
+		// Smooth graceful arch rising near crown and drooping elegantly toward the frond tip
+		const float Z = FMath::Sin(T * PI) * ArchHeightCm - (T * T) * TipDroopCm;
+		return FVector(X, 0.0f, Z);
+	};
+
+	auto AddDoubleSidedQuad = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D)
+	{
+		const int32 I0 = Verts.Add(A); UVs.Add(FVector2D(0.0f, 0.0f));
+		const int32 I1 = Verts.Add(B); UVs.Add(FVector2D(1.0f, 0.0f));
+		const int32 I2 = Verts.Add(C); UVs.Add(FVector2D(1.0f, 1.0f));
+		const int32 I3 = Verts.Add(D); UVs.Add(FVector2D(0.0f, 1.0f));
+		// Front & back so fronds look lush from both above and underneath
+		Tris.Add(I0); Tris.Add(I1); Tris.Add(I2);
+		Tris.Add(I0); Tris.Add(I2); Tris.Add(I3);
+		Tris.Add(I0); Tris.Add(I2); Tris.Add(I1);
+		Tris.Add(I0); Tris.Add(I3); Tris.Add(I2);
+	};
+
+	auto AddDoubleSidedTri = [&](const FVector& A, const FVector& B, const FVector& C)
+	{
+		const int32 I0 = Verts.Add(A); UVs.Add(FVector2D(0.0f, 0.0f));
+		const int32 I1 = Verts.Add(B); UVs.Add(FVector2D(1.0f, 0.0f));
+		const int32 I2 = Verts.Add(C); UVs.Add(FVector2D(0.5f, 1.0f));
+		Tris.Add(I0); Tris.Add(I1); Tris.Add(I2);
+		Tris.Add(I0); Tris.Add(I2); Tris.Add(I1);
+	};
+
+	// Central tapered palm stem (rachis)
+	const int32 StemSegs = LeafletPairs;
+	for (int32 i = 0; i < StemSegs; ++i)
+	{
+		const float T0 = static_cast<float>(i) / static_cast<float>(StemSegs);
+		const float T1 = static_cast<float>(i + 1) / static_cast<float>(StemSegs);
+		const FVector P0 = EvalSpine(T0);
+		const FVector P1 = EvalSpine(T1);
+		const float W0 = FMath::Lerp(6.0f, 1.6f, T0);
+		const float W1 = FMath::Lerp(6.0f, 1.6f, T1);
+		AddDoubleSidedQuad(
+			P0 + FVector(0.0f, -W0, 0.0f),
+			P1 + FVector(0.0f, -W1, 0.0f),
+			P1 + FVector(0.0f,  W1, 0.0f),
+			P0 + FVector(0.0f,  W0, 0.0f));
+	}
+
+	// Feathered V-drooping tapered palm leaflets on both left & right sides
+	for (int32 i = 1; i < LeafletPairs; ++i)
+	{
+		const float T = static_cast<float>(i) / static_cast<float>(LeafletPairs);
+		const FVector Root = EvalSpine(T);
+		const float Env = FMath::Sin(FMath::Clamp((T - 0.05f) / 0.95f, 0.0f, 1.0f) * PI);
+		const float LeafLen = MaxWidthCm * (0.28f + 0.72f * Env);
+		const float LeafHalfW = FMath::Lerp(9.5f, 4.5f, T);
+
+		for (float Side : { -1.0f, 1.0f })
+		{
+			const FVector BaseA = Root + FVector(-LeafHalfW, 0.0f, 0.0f);
+			const FVector BaseB = Root + FVector( LeafHalfW, 0.0f, 0.0f);
+			const FVector MidPt = Root + FVector(LeafLen * 0.34f, Side * LeafLen * 0.56f, -LeafLen * 0.16f);
+			const FVector TipPt = Root + FVector(LeafLen * 0.68f, Side * LeafLen,         -LeafLen * 0.52f);
+			const FVector MidA = MidPt + FVector(-LeafHalfW * 0.65f, 0.0f, 0.0f);
+			const FVector MidB = MidPt + FVector( LeafHalfW * 0.65f, 0.0f, 0.0f);
+			AddDoubleSidedQuad(BaseA, BaseB, MidB, MidA);
+			AddDoubleSidedTri(MidA, MidB, TipPt);
+		}
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddGrassPatchMesh(
+	AActor* Owner, USceneComponent* Parent,
+	float HalfExtentX, float HalfExtentY,
+	int32 TuftCount, int32 BladesPerTuft,
+	float MinHeightCm, float MaxHeightCm,
+	int32 Seed,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || TuftCount <= 0 || BladesPerTuft <= 0)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("GrassPatch")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	FRandomStream Rng(Seed);
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	const int32 TotalBlades = TuftCount * BladesPerTuft;
+	Verts.Reserve(TotalBlades * 5);
+	UVs.Reserve(TotalBlades * 5);
+	Tris.Reserve(TotalBlades * 18);
+
+	for (int32 t = 0; t < TuftCount; ++t)
+	{
+		const float TX = Rng.FRandRange(-HalfExtentX, HalfExtentX);
+		const float TY = Rng.FRandRange(-HalfExtentY, HalfExtentY);
+		const float TuftScale = Rng.FRandRange(0.75f, 1.25f);
+
+		for (int32 b = 0; b < BladesPerTuft; ++b)
+		{
+			const float OffAng = Rng.FRandRange(0.0f, TWO_PI);
+			const float OffRad = Rng.FRandRange(0.0f, 34.0f);
+			const FVector Base(TX + FMath::Cos(OffAng) * OffRad, TY + FMath::Sin(OffAng) * OffRad, -1.0f);
+
+			const float Yaw = Rng.FRandRange(0.0f, TWO_PI);
+			const FVector LeanDir(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.0f);
+			const FVector WidthDir(-LeanDir.Y, LeanDir.X, 0.0f);
+
+			const float H = Rng.FRandRange(MinHeightCm, MaxHeightCm) * TuftScale;
+			const float W = Rng.FRandRange(3.2f, 5.8f);
+			const float Lean = H * Rng.FRandRange(0.28f, 0.62f);
+
+			const FVector B0 = Base - WidthDir * W;
+			const FVector B1 = Base + WidthDir * W;
+			const FVector M0 = Base + LeanDir * (Lean * 0.36f) + FVector(0.0f, 0.0f, H * 0.56f) - WidthDir * (W * 0.58f);
+			const FVector M1 = Base + LeanDir * (Lean * 0.36f) + FVector(0.0f, 0.0f, H * 0.56f) + WidthDir * (W * 0.58f);
+			const FVector Tip = Base + LeanDir * Lean + FVector(0.0f, 0.0f, H);
+
+			const int32 I0 = Verts.Add(B0);  UVs.Add(FVector2D(0.0f, 0.0f));
+			const int32 I1 = Verts.Add(B1);  UVs.Add(FVector2D(1.0f, 0.0f));
+			const int32 I2 = Verts.Add(M0);  UVs.Add(FVector2D(0.15f, 0.55f));
+			const int32 I3 = Verts.Add(M1);  UVs.Add(FVector2D(0.85f, 0.55f));
+			const int32 I4 = Verts.Add(Tip); UVs.Add(FVector2D(0.5f, 1.0f));
+
+			// Double-sided curved grass blade so sunlit fields read lush from every angle
+			Tris.Add(I0); Tris.Add(I1); Tris.Add(I3);
+			Tris.Add(I0); Tris.Add(I3); Tris.Add(I2);
+			Tris.Add(I2); Tris.Add(I3); Tris.Add(I4);
+
+			Tris.Add(I0); Tris.Add(I3); Tris.Add(I1);
+			Tris.Add(I0); Tris.Add(I2); Tris.Add(I3);
+			Tris.Add(I2); Tris.Add(I4); Tris.Add(I3);
+		}
+	}
+
+	// Upward-biased smooth normals make stylized grass catch warm Lumen sunlight beautifully!
+	TArray<FVector> Normals;
+	Normals.Init(FVector(0.0f, 0.0f, 1.0f), Verts.Num());
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCastShadow(false); // Avoid noisy tiny blade shadow acne; keeps meadow silky & fast!
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddWildflowerPatchMesh(
+	AActor* Owner, USceneComponent* Parent,
+	float HalfExtentX, float HalfExtentY,
+	int32 FlowerCount, float StemHeightCm, float BloomRadiusCm,
+	int32 Seed,
+	const FVector& RelLocation,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || FlowerCount <= 0)
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("Wildflowers")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(RelLocation);
+	PMC->SetupAttachment(Parent);
+
+	FRandomStream Rng(Seed);
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+
+	constexpr int32 Petals = 5;
+	for (int32 f = 0; f < FlowerCount; ++f)
+	{
+		const float FX = Rng.FRandRange(-HalfExtentX, HalfExtentX);
+		const float FY = Rng.FRandRange(-HalfExtentY, HalfExtentY);
+		const float FZ = StemHeightCm * Rng.FRandRange(0.75f, 1.25f);
+		const float R = BloomRadiusCm * Rng.FRandRange(0.78f, 1.28f);
+		const float BaseAng = Rng.FRandRange(0.0f, TWO_PI);
+
+		const FVector Center(FX, FY, FZ);
+		const int32 CIdx = Verts.Add(Center);
+		UVs.Add(FVector2D(0.5f, 0.5f));
+
+		for (int32 p = 0; p < Petals; ++p)
+		{
+			const float A0 = BaseAng + (static_cast<float>(p) / Petals) * TWO_PI;
+			const float A1 = A0 + 0.42f;
+			const float A2 = A0 - 0.42f;
+			const FVector Tip = Center + FVector(FMath::Cos(A0) * R, FMath::Sin(A0) * R, R * 0.25f);
+			const FVector SideA = Center + FVector(FMath::Cos(A1) * R * 0.45f, FMath::Sin(A1) * R * 0.45f, R * 0.10f);
+			const FVector SideB = Center + FVector(FMath::Cos(A2) * R * 0.45f, FMath::Sin(A2) * R * 0.45f, R * 0.10f);
+
+			const int32 IA = Verts.Add(SideA); UVs.Add(FVector2D(0.2f, 0.2f));
+			const int32 IB = Verts.Add(Tip);   UVs.Add(FVector2D(0.5f, 1.0f));
+			const int32 IC = Verts.Add(SideB); UVs.Add(FVector2D(0.8f, 0.2f));
+
+			Tris.Add(CIdx); Tris.Add(IA); Tris.Add(IB);
+			Tris.Add(CIdx); Tris.Add(IB); Tris.Add(IC);
+			Tris.Add(CIdx); Tris.Add(IB); Tris.Add(IA);
+			Tris.Add(CIdx); Tris.Add(IC); Tris.Add(IB);
+		}
+	}
+
+	TArray<FVector> Normals;
+	Normals.Init(FVector(0.0f, 0.0f, 1.0f), Verts.Num());
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCastShadow(false);
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
 UProceduralMeshComponent* FGTAMeshHelper::AddRollingHillRing(
 	AActor* Owner, USceneComponent* Parent,
 	float InnerClearX, float InnerClearY,
