@@ -461,7 +461,7 @@ func _build_bayside_vw_swap_meet() -> void:
 	var wood_mat := MaterialLibrary.make_surface("wood", Color(0.52, 0.36, 0.22), 0.85)
 	MeshFactory.add_box(swap, Vector3(34.0, 0.08, 28.0), Vector3(0.0, 0.03, 0.0), lot_mat)
 
-	var canopy_colors := [Color(0.88, 0.34, 0.24), Color(0.24, 0.58, 0.78), Color(0.92, 0.72, 0.20)]
+	var canopy_colors: Array[Color] = [Color(0.88, 0.34, 0.24), Color(0.24, 0.58, 0.78), Color(0.92, 0.72, 0.20)]
 	var pole_mat := MaterialLibrary.make_toon(Color(0.76, 0.78, 0.80), 0.35, 0.70, false)
 	for i in range(3):
 		var cx := -9.0 + float(i) * 9.0

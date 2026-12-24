@@ -91,12 +91,12 @@ func _build_1910_farmhouse() -> void:
 	_add_chimney_smoke(house, Vector3(4.6, 11.2, -1.6))
 
 	# Warm glowing farmhouse windows with classic frames, mullions, & forest-green shutters
-	var win_spots := [
+	var win_spots: Array[Vector3] = [
 		Vector3(-4.0, 2.45, 4.72), Vector3(4.0, 2.45, 4.72),
 		Vector3(-4.0, 5.45, 4.72), Vector3(0.0, 5.45, 4.72), Vector3(4.0, 5.45, 4.72),
 		Vector3(0.0, 8.25, 4.62),
 	]
-	for wp in win_spots:
+	for wp: Vector3 in win_spots:
 		MeshFactory.add_box(house, Vector3(1.78, 2.18, 0.16), wp, trim_mat)
 		MeshFactory.add_box(house, Vector3(1.54, 1.92, 0.20), wp, window_mat)
 		MeshFactory.add_box(house, Vector3(1.56, 0.08, 0.23), wp, trim_mat)

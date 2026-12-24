@@ -402,8 +402,8 @@ static func build_pappy_model(is_seated_driver: bool = false) -> Node3D:
 	add_sphere(head_pivot, 0.042, Vector3(0.175, 0.09, 0.01), skin_mat, Vector3(0.48, 1.15, 0.80), "RightEar")
 
 	# Friendly eyes + bushy salt-and-pepper eyebrows
-	for x_side in [-1.0, 1.0]:
-		var ex := x_side * 0.064
+	for x_side: float in [-1.0, 1.0]:
+		var ex: float = x_side * 0.064
 		add_sphere(head_pivot, 0.023, Vector3(ex, 0.125, -0.168), eye_white_mat, Vector3(1.1, 0.88, 0.65))
 		add_sphere(head_pivot, 0.012, Vector3(ex, 0.125, -0.181), eye_pupil_mat, Vector3(1.0, 1.0, 0.6))
 		add_capsule(head_pivot, 0.015, 0.075, Vector3(ex, 0.162, -0.172), salt_pepper_mat, Vector3(0.0, x_side * 12.0, 90.0 - x_side * 8.0))
@@ -433,8 +433,8 @@ static func build_pappy_model(is_seated_driver: bool = false) -> Node3D:
 		add_sphere(head_pivot, 0.075, t[0], t[2], t[1])
 
 	# Detailed Wire-Frame Glasses (thin rims, translucent lenses, nose bridge & side temples)
-	for x_side in [-1.0, 1.0]:
-		var gx := x_side * 0.068
+	for x_side: float in [-1.0, 1.0]:
+		var gx: float = x_side * 0.068
 		add_torus(head_pivot, 0.034, 0.043, Vector3(gx, 0.122, -0.194), wire_glasses_mat, Vector3(90.0, 0.0, 0.0))
 		add_cyl(head_pivot, 0.036, 0.036, 0.008, Vector3(gx, 0.122, -0.194), lens_mat, Vector3(90.0, 0.0, 0.0), "", 16)
 		add_cyl(head_pivot, 0.006, 0.006, 0.21, Vector3(x_side * 0.125, 0.125, -0.095), wire_glasses_mat, Vector3(90.0, x_side * -14.0, 0.0), "", 8)
