@@ -66,7 +66,7 @@ static func get_noise_texture(kind: String, as_normal: bool = false) -> NoiseTex
 			noise.seed = 404
 			noise.noise_type = FastNoiseLite.TYPE_CELLULAR
 			noise.frequency = 0.055
-			noise.cellular_return_type = FastNoiseLite.CELLULAR_RETURN_DISTANCE2_SUB
+			noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
 			tex.bump_strength = 7.0 if as_normal else 1.0
 		"asphalt":
 			noise.seed = 1965
