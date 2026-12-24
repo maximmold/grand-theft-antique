@@ -1,0 +1,163 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "PappyCharacter.generated.h"
+
+class USpringArmComponent;
+class UCameraComponent;
+class USceneComponent;
+class UPointLightComponent;
+class USkeletalMesh;
+class AVintageVWVehicle;
+class AGTAGameState;
+class AGTAHud;
+
+UCLASS()
+class GRANDTHEFTANTIQUE_API APappyCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	APappyCharacter();
+
+	/** Optional custom SkeletalMesh asset (e.g., from Meshy/Blender). When assigned, hides the procedural rig and renders this mesh. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TObjectPtr<USkeletalMesh> CustomPappyMesh;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pappy|Cooldowns")
+	float DonutCooldown = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pappy|Cooldowns")
+	float FilibusterCooldown = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pappy|State")
+	bool bIsSneaking = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pappy|Vehicle")
+	TObjectPtr<AVintageVWVehicle> ActiveVehicle;
+
+	void SetCavernLanternEnabled(bool bEnabled);
+	void TriggerInteractGesture();
+	void EnterVehicle(AVintageVWVehicle* Vehicle);
+	void ReturnToOnFoot(const FVector& SpawnLoc);
+	FString GetNearbyInteractPrompt() const;
+	FString GetCameraModeName() const;
+	void CycleCameraMode();
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+private:
+	// Camera
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Camera")
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Camera")
+	TObjectPtr<UCameraComponent> FollowCamera;
+
+	// Articulated Procedural Rig Hierarchy
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> ProceduralRigRoot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> HipsPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> SpinePivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> HeadPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> SantaHatPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> PomPomPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> CarryAnchor;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftShoulderPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftElbowPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightShoulderPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightElbowPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> CaveLanternProp;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<UPointLightComponent> CaveLanternLight;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftHipPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> LeftKneePivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightHipPivot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Pappy|Rig")
+	TObjectPtr<USceneComponent> RightKneePivot;
+
+	// Camera state
+	int32 CameraModeIndex = 0;
+	float CameraZoomOffset = 0.0f;
+
+	// Movement & animation state
+	bool bIsSprinting = false;
+	bool bCavernLanternEnabled = false;
+	float WalkCyclePhase = 0.0f;
+	float IdleTime = 0.0f;
+	float SneakBlend = 0.0f;
+	float InteractGestureTimer = 0.0f;
+	float DadStoryAnimTimer = 0.0f;
+
+	// Santa hat & pom-pom inertia state
+	FVector PrevVelocity = FVector::ZeroVector;
+	float HatSwayPitch = 0.0f;
+	float HatSwayPitchVel = 0.0f;
+	float HatSwayRoll = 0.0f;
+	float HatSwayRollVel = 0.0f;
+
+	// Carried antique sync cache
+	int32 CachedUnbankedCount = -1;
+	FString CachedTopAntiqueId;
+
+	// Input handlers
+	void MoveForward(float Value);
+	void MoveRight(float Value);
+	void TurnCamera(float Value);
+	void LookUpCamera(float Value);
+	void ZoomCamera(float Value);
+	void StartSprint();
+	void StopSprint();
+	void ToggleSneak();
+	void HandleInteract();
+	void HandleDeployDonuts();
+	void HandleDadStory();
+	void HandleChillTea();
+	void HandleToggleMenu();
+	void HandleCycleCamera();
+	void HandleAcceptTitle();
+
+	// Rig construction & runtime helpers
+	void BuildProceduralPappyRig();
+	void UpdateProceduralAnimations(float DeltaSeconds);
+	void UpdateCameraSettings(float DeltaSeconds, bool bSnapPitch = false);
+	void SyncCarriedAntiqueVisual();
+	void PollMenuShortcutKeys();
+
+	AGTAGameState* GetGTAGameState() const;
+	AGTAHud* GetGTAHud() const;
+};

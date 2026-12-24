@@ -1,0 +1,78 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "SanPatinaWorldBuilder.generated.h"
+
+class ADirectionalLight;
+class AExponentialHeightFog;
+class APostProcessVolume;
+class ASkyAtmosphere;
+class ASkyLight;
+class AVolumetricCloud;
+class UMaterialInterface;
+class USceneComponent;
+
+/**
+ * Procedural 5-District San Patina County Open World Builder with full UE5 Lumen,
+ * SkyAtmosphere, VolumetricCloud, ExponentialHeightFog, and PostProcess lighting stack.
+ */
+UCLASS()
+class GRANDTHEFTANTIQUE_API ASanPatinaWorldBuilder : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ASanPatinaWorldBuilder();
+
+	UFUNCTION(BlueprintCallable, Category = "GTA|World")
+	void ApplyZoneAtmosphere(const FString& ZoneName);
+
+	UFUNCTION(BlueprintCallable, Category = "GTA|World")
+	FString ResolveDistrictName(const FVector& WorldLoc, const FString& ZoneName) const;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void BuildLumenAtmosphere();
+	void BuildBaseLandscapeAndRoads();
+	void BuildDistrict1_Homestead();
+	void BuildDistrict2_OldTownMaplewood();
+	void BuildDistrict3_GildedHills();
+	void BuildDistrict4_BaysideBoardwalk();
+	void BuildDistrict5_CavernAndSanctuary();
+	void SpawnVintageVWFleet();
+
+	// Procedural foliage & architectural decoration helpers
+	void AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed);
+	void AddPineTree(const FVector& Location, float Scale);
+	void AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg);
+	void AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight = false);
+	void AddEstateDisplayTable(const FVector& Location, const FString& AntiqueId, const FString& DisplayName, int32 BaseValue, int32 HeatStars, const FString& PappyNote, const FString& Shoutout);
+	void AddSwapMeetTent(const FVector& Location, float YawDeg, const FLinearColor& CanopyColor, UMaterialInterface* PoleMat);
+	void AddCrystalCluster(const FVector& Location, const FLinearColor& GlowColor, float Scale, bool bAddLight);
+	void AddTorchSconce(const FVector& Location, bool bAddLight);
+	void AddCedarLonghouse(const FVector& Location, float YawDeg);
+
+	UPROPERTY()
+	TObjectPtr<USceneComponent> WorldRoot;
+
+	UPROPERTY()
+	TObjectPtr<ADirectionalLight> SunLight;
+
+	UPROPERTY()
+	TObjectPtr<ASkyLight> SkyLight;
+
+	UPROPERTY()
+	TObjectPtr<ASkyAtmosphere> SkyAtmosphere;
+
+	UPROPERTY()
+	TObjectPtr<AVolumetricCloud> VolumetricCloud;
+
+	UPROPERTY()
+	TObjectPtr<AExponentialHeightFog> HeightFog;
+
+	UPROPERTY()
+	TObjectPtr<APostProcessVolume> PostProcessVolume;
+};

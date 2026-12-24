@@ -1,0 +1,1472 @@
+#include "World/SanPatinaWorldBuilder.h"
+
+#include "AI/HOAPatrolCart.h"
+#include "Core/GTAGameState.h"
+#include "Procedural/GTAMeshHelper.h"
+#include "Vehicles/VintageVWVehicle.h"
+#include "World/GTAInteractables.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+ASanPatinaWorldBuilder::ASanPatinaWorldBuilder()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	WorldRoot = CreateDefaultSubobject<USceneComponent>(TEXT("WorldRoot"));
+	RootComponent = WorldRoot;
+}
+
+void ASanPatinaWorldBuilder::BeginPlay()
+{
+	Super::BeginPlay();
+
+	BuildLumenAtmosphere();
+	BuildBaseLandscapeAndRoads();
+	BuildDistrict1_Homestead();
+	BuildDistrict2_OldTownMaplewood();
+	BuildDistrict3_GildedHills();
+	BuildDistrict4_BaysideBoardwalk();
+	BuildDistrict5_CavernAndSanctuary();
+	SpawnVintageVWFleet();
+
+	ApplyZoneAtmosphere(TEXT("OVERWORLD"));
+}
+
+void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// 1. Golden-hour warm Directional Sun Light (Lumen GI + Sky Atmosphere Sun)
+	SunLight = World->SpawnActor<ADirectionalLight>(
+		ADirectionalLight::StaticClass(),
+		FVector(0.0f, 0.0f, 6000.0f),
+		FRotator(-28.0f, 38.0f, 0.0f),
+		SpawnParams);
+	if (SunLight)
+	{
+		if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
+		{
+			DirComp->SetMobility(EComponentMobility::Movable);
+			DirComp->SetIntensity(9.0f);
+			DirComp->SetLightColor(FLinearColor(1.0f, 0.87f, 0.68f));
+			DirComp->bEnableLightShaftOcclusion = true;
+			DirComp->SetAtmosphereSunLight(true);
+		}
+	}
+
+	// 2. Physically-based Rayleigh / Mie Sky Atmosphere
+	SkyAtmosphere = World->SpawnActor<ASkyAtmosphere>(
+		ASkyAtmosphere::StaticClass(),
+		FVector::ZeroVector,
+		FRotator::ZeroRotator,
+		SpawnParams);
+
+	// 3. Real-Time Captured SkyLight for authentic UE5 Lumen sky bounce GI
+	SkyLight = World->SpawnActor<ASkyLight>(
+		ASkyLight::StaticClass(),
+		FVector(0.0f, 0.0f, 4000.0f),
+		FRotator::ZeroRotator,
+		SpawnParams);
+	if (SkyLight)
+	{
+		if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
+		{
+			SkyComp->SetMobility(EComponentMobility::Movable);
+			SkyComp->bRealTimeCapture = true;
+			SkyComp->SetIntensity(1.15f);
+			SkyComp->RecaptureSky();
+		}
+	}
+
+	// 4. Real 3D Volumetric Clouds drifting across San Patina County
+	VolumetricCloud = World->SpawnActor<AVolumetricCloud>(
+		AVolumetricCloud::StaticClass(),
+		FVector::ZeroVector,
+		FRotator::ZeroRotator,
+		SpawnParams);
+
+	// 5. Dynamic Exponential Height Fog (golden valley haze <-> dark mystical teal cavern mist)
+	HeightFog = World->SpawnActor<AExponentialHeightFog>(
+		AExponentialHeightFog::StaticClass(),
+		FVector(0.0f, 0.0f, 200.0f),
+		FRotator::ZeroRotator,
+		SpawnParams);
+	if (HeightFog)
+	{
+		if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
+		{
+			FogComp->SetMobility(EComponentMobility::Movable);
+			FogComp->SetFogDensity(0.013f);
+			FogComp->SetFogHeightFalloff(0.18f);
+			FogComp->SetStartDistance(2200.0f);
+			FogComp->SetFogInscatteringColor(FLinearColor(0.90f, 0.75f, 0.54f));
+		}
+	}
+
+	// 6. Unbound Post Process Volume for warm golden bloom & crisp exposure
+	PostProcessVolume = World->SpawnActor<APostProcessVolume>(
+		APostProcessVolume::StaticClass(),
+		FVector::ZeroVector,
+		FRotator::ZeroRotator,
+		SpawnParams);
+	if (PostProcessVolume)
+	{
+		PostProcessVolume->bUnbound = true;
+		PostProcessVolume->Settings.bOverride_BloomIntensity = true;
+		PostProcessVolume->Settings.BloomIntensity = 0.65f;
+		PostProcessVolume->Settings.bOverride_AutoExposureBias = true;
+		PostProcessVolume->Settings.AutoExposureBias = 0.15f;
+	}
+}
+
+void ASanPatinaWorldBuilder::ApplyZoneAtmosphere(const FString& ZoneName)
+{
+	const bool bIsCavern = ZoneName.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase);
+	const bool bIsSanctuary = ZoneName.Equals(TEXT("SANCTUARY"), ESearchCase::IgnoreCase);
+
+	if (SunLight)
+	{
+		if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
+		{
+			if (bIsCavern)
+			{
+				DirComp->SetIntensity(0.25f);
+				DirComp->SetLightColor(FLinearColor(0.20f, 0.48f, 0.56f));
+			}
+			else if (bIsSanctuary)
+			{
+				SunLight->SetActorRotation(FRotator(-34.0f, 48.0f, 0.0f));
+				DirComp->SetIntensity(10.0f);
+				DirComp->SetLightColor(FLinearColor(1.0f, 0.91f, 0.72f));
+			}
+			else
+			{
+				SunLight->SetActorRotation(FRotator(-28.0f, 38.0f, 0.0f));
+				DirComp->SetIntensity(9.0f);
+				DirComp->SetLightColor(FLinearColor(1.0f, 0.87f, 0.68f));
+			}
+		}
+	}
+
+	if (SkyLight)
+	{
+		if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
+		{
+			if (bIsCavern)
+			{
+				SkyComp->SetIntensity(0.14f);
+				SkyComp->SetLightColor(FLinearColor(0.14f, 0.36f, 0.42f));
+			}
+			else if (bIsSanctuary)
+			{
+				SkyComp->SetIntensity(1.25f);
+				SkyComp->SetLightColor(FLinearColor(1.0f, 0.96f, 0.88f));
+			}
+			else
+			{
+				SkyComp->SetIntensity(1.15f);
+				SkyComp->SetLightColor(FLinearColor(1.0f, 0.95f, 0.86f));
+			}
+		}
+	}
+
+	if (HeightFog)
+	{
+		if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
+		{
+			if (bIsCavern)
+			{
+				HeightFog->SetActorLocation(FVector(0.0f, -33500.0f, -5800.0f));
+				FogComp->SetFogDensity(0.052f);
+				FogComp->SetFogHeightFalloff(0.06f);
+				FogComp->SetStartDistance(260.0f);
+				FogComp->SetFogInscatteringColor(FLinearColor(0.05f, 0.24f, 0.29f));
+			}
+			else if (bIsSanctuary)
+			{
+				HeightFog->SetActorLocation(FVector(0.0f, -48000.0f, 200.0f));
+				FogComp->SetFogDensity(0.011f);
+				FogComp->SetFogHeightFalloff(0.20f);
+				FogComp->SetStartDistance(1600.0f);
+				FogComp->SetFogInscatteringColor(FLinearColor(0.95f, 0.80f, 0.56f));
+			}
+			else
+			{
+				HeightFog->SetActorLocation(FVector(0.0f, 0.0f, 200.0f));
+				FogComp->SetFogDensity(0.013f);
+				FogComp->SetFogHeightFalloff(0.18f);
+				FogComp->SetStartDistance(2200.0f);
+				FogComp->SetFogInscatteringColor(FLinearColor(0.90f, 0.75f, 0.54f));
+			}
+		}
+	}
+
+	if (PostProcessVolume)
+	{
+		PostProcessVolume->Settings.BloomIntensity = bIsCavern ? 0.95f : (bIsSanctuary ? 0.72f : 0.65f);
+		PostProcessVolume->Settings.AutoExposureBias = bIsCavern ? 0.42f : (bIsSanctuary ? 0.18f : 0.15f);
+	}
+}
+
+FString ASanPatinaWorldBuilder::ResolveDistrictName(const FVector& WorldLoc, const FString& ZoneName) const
+{
+	if (ZoneName.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase) || WorldLoc.Z < -3000.0f)
+	{
+		return TEXT("Whispering Hollow Cavern");
+	}
+	if (ZoneName.Equals(TEXT("SANCTUARY"), ESearchCase::IgnoreCase) || WorldLoc.Y < -40000.0f)
+	{
+		return TEXT("Hidden Sanctuary of the Whispering Valley");
+	}
+	if (WorldLoc.X < -14000.0f)
+	{
+		return TEXT("Pappy's 1910 Blue Ridge Homestead");
+	}
+	if (WorldLoc.X >= 25000.0f)
+	{
+		return TEXT("Bayside Coastal Swap Meet & Lighthouse Pier");
+	}
+	if (WorldLoc.X >= 9500.0f && WorldLoc.Y <= -6500.0f)
+	{
+		return TEXT("Gilded Hills Estate Mansions");
+	}
+	return TEXT("Old Town Maplewood & Pappy's Antiques");
+}
+
+void ASanPatinaWorldBuilder::BuildBaseLandscapeAndRoads()
+{
+	UMaterialInstanceDynamic* ValleyGrassMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.44f, 0.19f));
+	UMaterialInstanceDynamic* FoothillMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.20f, 0.36f, 0.22f));
+	UMaterialInstanceDynamic* DistantRidgeMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.21f, 0.30f, 0.40f));
+	UMaterialInstanceDynamic* AsphaltMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.15f, 0.17f));
+	UMaterialInstanceDynamic* SidewalkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.74f, 0.72f, 0.67f));
+	UMaterialInstanceDynamic* YellowDashMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.76f, 0.16f), 0.18f);
+	UMaterialInstanceDynamic* WhiteLineMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.92f, 0.92f, 0.90f), 0.10f);
+
+	// Playable San Patina Valley Floor (~820m x 520m land + 800m coastal ocean on Far East = >1.2km x 1.0km!)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(84000.0f, 54000.0f, 100.0f), FVector(-5500.0f, -4000.0f, -50.0f), FRotator::ZeroRotator, ValleyGrassMat, true, TEXT("SanPatinaValleyFloor"));
+
+	// Rolling Blue Ridge Foothills & Distant Mountain Silhouette (open on Far East for Pacific Bay!)
+	FGTAMeshHelper::AddRollingHillRing(this, WorldRoot, 33000.0f, 22000.0f, 66000.0f, 52000.0f, 44, 40, 13800.0f, FVector(-6000.0f, -4000.0f, 0.0f), FoothillMat);
+	FGTAMeshHelper::AddRollingHillRing(this, WorldRoot, 46000.0f, 32000.0f, 88000.0f, 68000.0f, 36, 32, 23500.0f, FVector(-8000.0f, -4000.0f, 0.0f), DistantRidgeMat);
+
+	// Main East-West Artery: Hollow Road -> Maplewood Blvd -> Bayside Approach (X = -32000 .. +29000, Y = 0)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(61000.0f, 1400.0f, 6.0f), FVector(-1500.0f, 0.0f, 1.0f), FRotator::ZeroRotator, AsphaltMat, false, TEXT("MainBoulevardAsphalt"));
+
+	// Dashed yellow centerline along entire Main Boulevard
+	for (float X = -31000.0f; X <= 28000.0f; X += 1200.0f)
+	{
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(520.0f, 24.0f, 2.0f), FVector(X, 0.0f, 5.0f), FRotator::ZeroRotator, YellowDashMat);
+	}
+
+	// White road edge shoulders along Main Boulevard
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(61000.0f, 18.0f, 2.0f), FVector(-1500.0f, -640.0f, 5.0f), FRotator::ZeroRotator, WhiteLineMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(61000.0f, 18.0f, 2.0f), FVector(-1500.0f, 640.0f, 5.0f), FRotator::ZeroRotator, WhiteLineMat);
+
+	// Raised concrete sidewalks & curbs through Old Town Maplewood (X = -9200 .. +9200)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18400.0f, 440.0f, 18.0f), FVector(0.0f, -920.0f, 9.0f), FRotator::ZeroRotator, SidewalkMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18400.0f, 440.0f, 18.0f), FVector(0.0f, 920.0f, 9.0f), FRotator::ZeroRotator, SidewalkMat);
+
+	// North-South Cross Avenue: Patina Ave (X = 0, Y = -9000 .. +8000)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 17000.0f, 6.0f), FVector(0.0f, -500.0f, 1.5f), FRotator::ZeroRotator, AsphaltMat);
+	for (float Y = -8400.0f; Y <= 7200.0f; Y += 1100.0f)
+	{
+		if (FMath::Abs(Y) > 900.0f)
+		{
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(22.0f, 480.0f, 2.0f), FVector(0.0f, Y, 5.5f), FRotator::ZeroRotator, YellowDashMat);
+		}
+	}
+
+	// Crosswalk zebra stripes at Maplewood Central Intersection (X = 0, Y = 0)
+	for (int32 i = -3; i <= 3; ++i)
+	{
+		const float Offset = i * 165.0f;
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 75.0f, 2.0f), FVector(-880.0f, Offset, 5.5f), FRotator::ZeroRotator, WhiteLineMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 75.0f, 2.0f), FVector(880.0f, Offset, 5.5f), FRotator::ZeroRotator, WhiteLineMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(75.0f, 280.0f, 2.0f), FVector(Offset, -880.0f, 5.5f), FRotator::ZeroRotator, WhiteLineMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(75.0f, 280.0f, 2.0f), FVector(Offset, 880.0f, 5.5f), FRotator::ZeroRotator, WhiteLineMat);
+	}
+
+	// Gilded Hills Connector & Upper Estate Mansion Loop
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1100.0f, 11000.0f, 6.0f), FVector(15000.0f, -5500.0f, 1.5f), FRotator::ZeroRotator, AsphaltMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14200.0f, 1000.0f, 6.0f), FVector(17200.0f, -10400.0f, 1.8f), FRotator::ZeroRotator, AsphaltMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14200.0f, 1000.0f, 6.0f), FVector(17200.0f, -20600.0f, 1.8f), FRotator::ZeroRotator, AsphaltMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1000.0f, 11200.0f, 6.0f), FVector(10600.0f, -15500.0f, 1.8f), FRotator::ZeroRotator, AsphaltMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1000.0f, 11200.0f, 6.0f), FVector(23800.0f, -15500.0f, 1.8f), FRotator::ZeroRotator, AsphaltMat);
+
+	// Bayside Coastal Palm Boulevard (X = +27600, Y = -11000 .. +9000)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 20000.0f, 6.0f), FVector(27600.0f, -1000.0f, 1.5f), FRotator::ZeroRotator, AsphaltMat);
+}
+
+void ASanPatinaWorldBuilder::BuildDistrict1_Homestead()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UMaterialInstanceDynamic* GravelMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.58f, 0.54f, 0.46f));
+	UMaterialInstanceDynamic* WhiteClapboardMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.94f, 0.90f));
+	UMaterialInstanceDynamic* StoneFoundMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.45f, 0.43f, 0.40f));
+	UMaterialInstanceDynamic* StandingSeamMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.34f, 0.30f));
+	UMaterialInstanceDynamic* BrickMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.58f, 0.22f, 0.16f));
+	UMaterialInstanceDynamic* ShutterGreenMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.32f, 0.20f));
+	UMaterialInstanceDynamic* WarmWindowMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.85f, 0.52f), 1.4f);
+	UMaterialInstanceDynamic* PorchWoodMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.46f, 0.32f, 0.20f));
+	UMaterialInstanceDynamic* BarnTimberMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.44f, 0.20f, 0.14f));
+	UMaterialInstanceDynamic* GalvanizedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.62f, 0.65f, 0.68f));
+	UMaterialInstanceDynamic* HayMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.84f, 0.72f, 0.30f));
+	UMaterialInstanceDynamic* RedMetalMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.78f, 0.14f, 0.14f));
+	UMaterialInstanceDynamic* FenceCedarMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.42f, 0.30f, 0.20f));
+	UMaterialInstanceDynamic* CliffRockMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.34f, 0.35f, 0.36f));
+
+	// --- Curving Gravel Driveway off Hollow Road ---
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(760.0f, 1500.0f, 5.0f), FVector(-25400.0f, -800.0f, 1.8f), FRotator(0.0f, -12.0f, 0.0f), GravelMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(3400.0f, 1700.0f, 5.0f), FVector(-25400.0f, -2100.0f, 1.8f), FRotator::ZeroRotator, GravelMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 1800.0f, 5.0f), FVector(-24200.0f, -2700.0f, 1.8f), FRotator::ZeroRotator, GravelMat);
+	// Dirt trail leading south-west to Whispering Hollow Cavern entrance
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(520.0f, 3400.0f, 4.0f), FVector(-26000.0f, -4900.0f, 1.5f), FRotator::ZeroRotator, GravelMat);
+
+	// --- Rural Roadside Mailbox (Hollow Road entry) ---
+	const FVector MailboxPos(-24850.0f, -780.0f, 0.0f);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14.0f, 14.0f, 125.0f), MailboxPos + FVector(0.0f, 0.0f, 62.5f), FRotator::ZeroRotator, FenceCedarMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(56.0f, 26.0f, 26.0f), MailboxPos + FVector(8.0f, 0.0f, 134.0f), FRotator::ZeroRotator, GalvanizedMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(6.0f, 4.0f, 26.0f), MailboxPos + FVector(12.0f, 15.0f, 145.0f), FRotator::ZeroRotator, RedMetalMat);
+
+	// --- 1910 White Clapboard Virginia Farmhouse (Centered X=-27200, Y=-2400) ---
+	const FVector HousePos(-27200.0f, -2400.0f, 0.0f);
+	// Stone foundation
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1260.0f, 1080.0f, 84.0f), HousePos + FVector(0.0f, 0.0f, 42.0f), FRotator::ZeroRotator, StoneFoundMat, true);
+	// 2-story white clapboard main body
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1220.0f, 1040.0f, 640.0f), HousePos + FVector(0.0f, 0.0f, 404.0f), FRotator::ZeroRotator, WhiteClapboardMat, true);
+	// Pitched standing-seam metal roof
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(840.0f, 1140.0f, 24.0f), HousePos + FVector(-310.0f, 0.0f, 835.0f), FRotator(28.0f, 0.0f, 0.0f), StandingSeamMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(840.0f, 1140.0f, 24.0f), HousePos + FVector(310.0f, 0.0f, 835.0f), FRotator(-28.0f, 0.0f, 0.0f), StandingSeamMat);
+	// Central ridge cap
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(80.0f, 1145.0f, 36.0f), HousePos + FVector(0.0f, 0.0f, 1015.0f), FRotator::ZeroRotator, StandingSeamMat);
+	// Gable infill panels
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(780.0f, 40.0f, 210.0f), HousePos + FVector(0.0f, -500.0f, 810.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(780.0f, 40.0f, 210.0f), HousePos + FVector(0.0f, 500.0f, 810.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	// Front Gable Dormer overlooking driveway
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(260.0f, 240.0f, 200.0f), HousePos + FVector(410.0f, 0.0f, 845.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(290.0f, 165.0f, 18.0f), HousePos + FVector(420.0f, -72.0f, 965.0f), FRotator(0.0f, 0.0f, 26.0f), StandingSeamMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(290.0f, 165.0f, 18.0f), HousePos + FVector(420.0f, 72.0f, 965.0f), FRotator(0.0f, 0.0f, -26.0f), StandingSeamMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(16.0f, 110.0f, 125.0f), HousePos + FVector(542.0f, 0.0f, 840.0f), FRotator::ZeroRotator, WarmWindowMat);
+	// Warm red brick chimney
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(150.0f, 150.0f, 460.0f), HousePos + FVector(-220.0f, -340.0f, 980.0f), FRotator::ZeroRotator, BrickMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(176.0f, 176.0f, 26.0f), HousePos + FVector(-220.0f, -340.0f, 1215.0f), FRotator::ZeroRotator, StoneFoundMat);
+
+	// Front windows with dark green louvered shutters (1st & 2nd floor, facing +X)
+	const float WinYs[3] = { -320.0f, 0.0f, 320.0f };
+	for (int32 Floor = 0; Floor < 2; ++Floor)
+	{
+		const float WinZ = Floor == 0 ? 250.0f : 560.0f;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Floor == 0 && i == 1)
+			{
+				// Front Entry Door
+				FGTAMeshHelper::AddBox(this, WorldRoot, FVector(22.0f, 130.0f, 240.0f), HousePos + FVector(612.0f, 0.0f, 204.0f), FRotator::ZeroRotator, PorchWoodMat);
+				continue;
+			}
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 120.0f, 160.0f), HousePos + FVector(612.0f, WinYs[i], WinZ), FRotator::ZeroRotator, WarmWindowMat);
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(20.0f, 42.0f, 165.0f), HousePos + FVector(614.0f, WinYs[i] - 85.0f, WinZ), FRotator::ZeroRotator, ShutterGreenMat);
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(20.0f, 42.0f, 165.0f), HousePos + FVector(614.0f, WinYs[i] + 85.0f, WinZ), FRotator::ZeroRotator, ShutterGreenMat);
+		}
+	}
+
+	// Welcoming Front Porch with columns, railings, steps & rocking chairs
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(380.0f, 1080.0f, 84.0f), HousePos + FVector(800.0f, 0.0f, 42.0f), FRotator::ZeroRotator, PorchWoodMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(420.0f, 1120.0f, 22.0f), HousePos + FVector(810.0f, 0.0f, 405.0f), FRotator(-10.0f, 0.0f, 0.0f), StandingSeamMat);
+	// Porch Steps
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 260.0f, 52.0f), HousePos + FVector(1040.0f, 0.0f, 26.0f), FRotator::ZeroRotator, PorchWoodMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(110.0f, 260.0f, 24.0f), HousePos + FVector(1130.0f, 0.0f, 12.0f), FRotator::ZeroRotator, PorchWoodMat, true);
+	// Porch Columns
+	const float ColYs[4] = { -490.0f, -155.0f, 155.0f, 490.0f };
+	for (float CY : ColYs)
+	{
+		FGTAMeshHelper::AddCylinder(this, WorldRoot, 14.0f, 305.0f, HousePos + FVector(965.0f, CY, 236.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	}
+	// Porch Railings
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 330.0f, 14.0f), HousePos + FVector(965.0f, -322.0f, 175.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 330.0f, 14.0f), HousePos + FVector(965.0f, 322.0f, 175.0f), FRotator::ZeroRotator, WhiteClapboardMat);
+	// Two Cozy Wooden Rocking Chairs
+	for (float ChairY : { -310.0f, 310.0f })
+	{
+		const FVector CP = HousePos + FVector(790.0f, ChairY, 84.0f);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(62.0f, 60.0f, 10.0f), CP + FVector(0.0f, 0.0f, 42.0f), FRotator::ZeroRotator, PorchWoodMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(12.0f, 58.0f, 74.0f), CP + FVector(-26.0f, 0.0f, 78.0f), FRotator(-10.0f, 0.0f, 0.0f), PorchWoodMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(78.0f, 8.0f, 8.0f), CP + FVector(0.0f, -26.0f, 6.0f), FRotator::ZeroRotator, PorchWoodMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(78.0f, 8.0f, 8.0f), CP + FVector(0.0f, 26.0f, 6.0f), FRotator::ZeroRotator, PorchWoodMat);
+	}
+	// Warm Porch Light
+	if (UPointLightComponent* PorchLight = NewObject<UPointLightComponent>(this, TEXT("FarmhousePorchLight")))
+	{
+		PorchLight->SetLightColor(FLinearColor(1.0f, 0.80f, 0.45f));
+		PorchLight->SetIntensity(8500.0f);
+		PorchLight->SetAttenuationRadius(1800.0f);
+		PorchLight->SetRelativeLocation(HousePos + FVector(840.0f, 0.0f, 355.0f));
+		PorchLight->SetupAttachment(WorldRoot);
+		PorchLight->RegisterComponent();
+	}
+
+	// Farmhouse Porch Rest & Sweep Chore Station
+	if (AChoreStation* PorchChore = World->SpawnActor<AChoreStation>(AChoreStation::StaticClass(), FVector(-26020.0f, -2120.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		PorchChore->InitChore(TEXT("porch_rest_sweep"), TEXT("Sweep Porch & Rest Until Morning"), 30, 15, false, true);
+	}
+
+	// --- Detached Weathered Timber Barn & VW Workshop (X=-24200, Y=-3400) ---
+	const FVector BarnPos(-24200.0f, -3400.0f, 0.0f);
+	// Back & side timber walls (front +Y open so Pappy can drive a VW right in!)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1280.0f, 40.0f, 620.0f), BarnPos + FVector(0.0f, -520.0f, 310.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(40.0f, 1080.0f, 620.0f), BarnPos + FVector(-620.0f, 0.0f, 310.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(40.0f, 1080.0f, 620.0f), BarnPos + FVector(620.0f, 0.0f, 310.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	// Open front header + sliding barn doors pushed to sides
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1280.0f, 40.0f, 220.0f), BarnPos + FVector(0.0f, 520.0f, 510.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 46.0f, 400.0f), BarnPos + FVector(-490.0f, 525.0f, 200.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 46.0f, 400.0f), BarnPos + FVector(490.0f, 525.0f, 200.0f), FRotator::ZeroRotator, BarnTimberMat, true);
+	// Cross-braced white trim on barn doors
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(260.0f, 16.0f, 16.0f), BarnPos + FVector(-490.0f, 550.0f, 200.0f), FRotator(0.0f, 0.0f, 45.0f), WhiteClapboardMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(260.0f, 16.0f, 16.0f), BarnPos + FVector(490.0f, 550.0f, 200.0f), FRotator(0.0f, 0.0f, -45.0f), WhiteClapboardMat);
+	// Pitched Galvanized Metal Barn Roof
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(840.0f, 1180.0f, 24.0f), BarnPos + FVector(-340.0f, 0.0f, 755.0f), FRotator(28.0f, 0.0f, 0.0f), GalvanizedMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(840.0f, 1180.0f, 24.0f), BarnPos + FVector(340.0f, 0.0f, 755.0f), FRotator(-28.0f, 0.0f, 0.0f), GalvanizedMat);
+	// Hay Bales inside & beside barn
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(150.0f, 95.0f, 75.0f), BarnPos + FVector(-440.0f, -340.0f, 38.0f), FRotator(0.0f, 8.0f, 0.0f), HayMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(150.0f, 95.0f, 75.0f), BarnPos + FVector(-430.0f, -330.0f, 113.0f), FRotator(0.0f, -5.0f, 0.0f), HayMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(150.0f, 95.0f, 75.0f), BarnPos + FVector(-760.0f, 280.0f, 38.0f), FRotator(0.0f, 18.0f, 0.0f), HayMat, true);
+	// VW Mechanic Workbench + Red Toolbox
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 100.0f, 92.0f), BarnPos + FVector(340.0f, -390.0f, 46.0f), FRotator::ZeroRotator, PorchWoodMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(95.0f, 48.0f, 54.0f), BarnPos + FVector(350.0f, -390.0f, 118.0f), FRotator::ZeroRotator, RedMetalMat);
+
+	// Tune VW Barn Chore Station
+	if (AChoreStation* BarnChore = World->SpawnActor<AChoreStation>(AChoreStation::StaticClass(), FVector(-23860.0f, -3260.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		BarnChore->InitChore(TEXT("tune_vw_valves"), TEXT("Tune Air-Cooled VW Valves & Carbs"), 35, 30, false, false);
+	}
+
+	// Junk Trailer beside Barn
+	World->SpawnActor<AJunkTrailer>(AJunkTrailer::StaticClass(), FVector(-22650.0f, -3100.0f, 0.0f), FRotator(0.0f, 14.0f, 0.0f), SpawnParams);
+
+	// Firewood Chopping Block & Chore Station
+	const FVector WoodPos(-25450.0f, -3520.0f, 0.0f);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 44.0f, 72.0f, WoodPos + FVector(0.0f, 0.0f, 36.0f), FRotator::ZeroRotator, PorchWoodMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(140.0f, 75.0f, 65.0f), WoodPos + FVector(-140.0f, -40.0f, 32.0f), FRotator::ZeroRotator, FenceCedarMat, true);
+	if (AChoreStation* WoodChore = World->SpawnActor<AChoreStation>(AChoreStation::StaticClass(), WoodPos + FVector(95.0f, 40.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		WoodChore->InitChore(TEXT("chop_firewood"), TEXT("Chop & Stack Blue Ridge Firewood"), 25, 25, false, false);
+	}
+
+	// --- Split-Rail Fenced Produce & State-Licensed Medicinal Marijuana Garden ---
+	const FVector GardenCenter(-28400.0f, -4300.0f, 0.0f);
+	// Split-rail perimeter fence (open on +X east entry!)
+	const float FenceW = 2400.0f;
+	const float FenceH = 2000.0f;
+	// North, South, West rails
+	for (float RailZ : { 45.0f, 92.0f })
+	{
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(FenceW, 14.0f, 12.0f), GardenCenter + FVector(0.0f, -FenceH * 0.5f, RailZ), FRotator::ZeroRotator, FenceCedarMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(FenceW, 14.0f, 12.0f), GardenCenter + FVector(0.0f, FenceH * 0.5f, RailZ), FRotator::ZeroRotator, FenceCedarMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14.0f, FenceH, 12.0f), GardenCenter + FVector(-FenceW * 0.5f, 0.0f, RailZ), FRotator::ZeroRotator, FenceCedarMat);
+		// East fence segments leaving 600cm wide gate opening
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14.0f, 700.0f, 12.0f), GardenCenter + FVector(FenceW * 0.5f, -650.0f, RailZ), FRotator::ZeroRotator, FenceCedarMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(14.0f, 700.0f, 12.0f), GardenCenter + FVector(FenceW * 0.5f, 650.0f, RailZ), FRotator::ZeroRotator, FenceCedarMat);
+	}
+	for (int32 p = -3; p <= 3; ++p)
+	{
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 18.0f, 125.0f), GardenCenter + FVector(p * 390.0f, -FenceH * 0.5f, 62.0f), FRotator::ZeroRotator, FenceCedarMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 18.0f, 125.0f), GardenCenter + FVector(p * 390.0f, FenceH * 0.5f, 62.0f), FRotator::ZeroRotator, FenceCedarMat);
+	}
+
+	// 6 Raised Crop Plots (3 Heirloom Produce + 3 State-Licensed Medicinal)
+	struct FCropDef { FString Name; bool bMedicinal; bool bStartReady; int32 Pts; int32 Cash; FVector Offset; };
+	const TArray<FCropDef> Crops = {
+		{ TEXT("Heirloom Tomatoes"),     false, true,  20,  55, FVector(-680.0f, -460.0f, 0.0f) },
+		{ TEXT("Sweet Corn"),            false, false, 20,  50, FVector(   0.0f, -460.0f, 0.0f) },
+		{ TEXT("Giant Pumpkins"),        false, true,  25,  75, FVector( 680.0f, -460.0f, 0.0f) },
+		{ TEXT("Blue Ridge Relief"),     true,  true,  35, 135, FVector(-680.0f,  460.0f, 0.0f) },
+		{ TEXT("Patina Kush"),           true,  false, 40, 145, FVector(   0.0f,  460.0f, 0.0f) },
+		{ TEXT("Mellow Maplewood CBD"),  true,  true,  35, 130, FVector( 680.0f,  460.0f, 0.0f) }
+	};
+	for (const FCropDef& C : Crops)
+	{
+		if (ACropPlot* Plot = World->SpawnActor<ACropPlot>(ACropPlot::StaticClass(), GardenCenter + C.Offset, FRotator::ZeroRotator, SpawnParams))
+		{
+			Plot->InitPlot(C.Name, C.bMedicinal, C.bStartReady, C.Pts, C.Cash);
+		}
+	}
+
+	// Hand Well Pump Chore Station inside Garden Gate (Waters all crops!)
+	const FVector WellPos = GardenCenter + FVector(1100.0f, 0.0f, 0.0f);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 72.0f, 75.0f, WellPos + FVector(0.0f, 0.0f, 38.0f), FRotator::ZeroRotator, StoneFoundMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 14.0f, 95.0f, WellPos + FVector(0.0f, 0.0f, 118.0f), FRotator::ZeroRotator, RedMetalMat);
+	if (AChoreStation* WellChore = World->SpawnActor<AChoreStation>(AChoreStation::StaticClass(), WellPos + FVector(130.0f, 0.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		WellChore->InitChore(TEXT("water_garden_well"), TEXT("Pump Well & Water All Garden Beds"), 30, 15, true, false);
+	}
+
+	// --- Mature Appalachian Oak, Autumn Maple & Pine Forest framing the Homestead ---
+	const FLinearColor OakGreen(0.16f, 0.42f, 0.16f);
+	const FLinearColor AutumnMaple(0.84f, 0.34f, 0.12f);
+	const FLinearColor GoldenHickory(0.86f, 0.64f, 0.16f);
+
+	AddDeciduousTree(FVector(-29400.0f, -1500.0f, 0.0f), 1.35f, AutumnMaple, 1);
+	AddDeciduousTree(FVector(-28800.0f,  1600.0f, 0.0f), 1.25f, OakGreen, 2);
+	AddDeciduousTree(FVector(-26200.0f,  1750.0f, 0.0f), 1.40f, GoldenHickory, 3);
+	AddDeciduousTree(FVector(-23200.0f,  1650.0f, 0.0f), 1.20f, OakGreen, 4);
+	AddDeciduousTree(FVector(-21200.0f, -1600.0f, 0.0f), 1.30f, AutumnMaple, 5);
+	AddDeciduousTree(FVector(-29800.0f, -6200.0f, 0.0f), 1.30f, GoldenHickory, 6);
+	AddDeciduousTree(FVector(-22000.0f, -5400.0f, 0.0f), 1.25f, OakGreen, 7);
+
+	AddPineTree(FVector(-30600.0f, -3400.0f, 0.0f), 1.4f);
+	AddPineTree(FVector(-30200.0f, -5200.0f, 0.0f), 1.5f);
+	AddPineTree(FVector(-24500.0f, -6200.0f, 0.0f), 1.35f);
+	AddPineTree(FVector(-27600.0f, -6900.0f, 0.0f), 1.45f);
+	AddPineTree(FVector(-22600.0f, -6600.0f, 0.0f), 1.30f);
+	AddPineTree(FVector(-20400.0f,  1800.0f, 0.0f), 1.35f);
+
+	// --- Boulder-Framed Cave Entrance Portal to Whispering Hollow Cavern (X=-26000, Y=-6600) ---
+	const FVector CaveEntPos(-26000.0f, -6600.0f, 0.0f);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 420.0f, FVector(1.3f, 1.1f, 1.4f), 11, CaveEntPos + FVector(-460.0f, -160.0f, 260.0f), CliffRockMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.2f, 1.1f, 1.45f), 17, CaveEntPos + FVector(460.0f, -160.0f, 270.0f), CliffRockMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 480.0f, FVector(1.8f, 1.2f, 0.9f), 23, CaveEntPos + FVector(0.0f, -260.0f, 520.0f), CliffRockMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 560.0f, FVector(2.2f, 1.4f, 1.5f), 31, CaveEntPos + FVector(0.0f, -640.0f, 440.0f), CliffRockMat, true);
+
+	if (ACavePortal* CaveEntry = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), CaveEntPos, FRotator::ZeroRotator, SpawnParams))
+	{
+		CaveEntry->InitPortal(
+			TEXT("WHISPERING HOLLOW CAVERN"),
+			TEXT("Enter Whispering Hollow Cavern"),
+			FVector(0.0f, -29050.0f, -5880.0f),
+			TEXT("CAVERN"),
+			false);
+	}
+}
+
+void ASanPatinaWorldBuilder::BuildDistrict2_OldTownMaplewood()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UMaterialInstanceDynamic* BrickMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.56f, 0.22f, 0.16f));
+	UMaterialInstanceDynamic* CreamStuccoMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.94f, 0.90f, 0.80f));
+	UMaterialInstanceDynamic* AwningRedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.80f, 0.14f, 0.14f));
+	UMaterialInstanceDynamic* WarmDisplayMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.84f, 0.48f), 1.5f);
+	UMaterialInstanceDynamic* GoldTrimMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.94f, 0.76f, 0.26f), 0.75f);
+	UMaterialInstanceDynamic* NeonCyanMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.16f, 0.94f, 0.92f), 2.8f);
+	UMaterialInstanceDynamic* NeonCoralMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.32f, 0.40f), 2.6f);
+	UMaterialInstanceDynamic* ChromeMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.84f, 0.88f, 0.92f), 0.18f);
+	UMaterialInstanceDynamic* PlazaStoneMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.76f, 0.73f, 0.66f));
+	UMaterialInstanceDynamic* WaterGlowMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.16f, 0.76f, 0.86f), 0.85f);
+	UMaterialInstanceDynamic* DarkSlateMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.16f, 0.18f, 0.22f));
+	UMaterialInstanceDynamic* VelvetRedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.68f, 0.08f, 0.12f));
+
+	// --- Vintage Glowing Streetlamps & Palms along Maplewood Blvd ---
+	for (float X = -7600.0f; X <= 7600.0f; X += 2600.0f)
+	{
+		if (FMath::Abs(X) > 900.0f)
+		{
+			AddStreetLamp(FVector(X, -980.0f, 0.0f), 90.0f, FMath::Abs(X) < 5500.0f);
+			AddStreetLamp(FVector(X,  980.0f, 0.0f), -90.0f, FMath::Abs(X) < 5500.0f);
+			AddPalmTree(FVector(X + 1100.0f, -1260.0f, 0.0f), 780.0f, X * 0.05f);
+			AddPalmTree(FVector(X + 1100.0f,  1260.0f, 0.0f), 820.0f, -X * 0.04f);
+		}
+	}
+
+	// --- Maplewood Town Square Fountain Plaza (X=1600, Y=3200) ---
+	const FVector SqPos(1600.0f, 3200.0f, 0.0f);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2400.0f, 2200.0f, 14.0f), SqPos + FVector(0.0f, 0.0f, 7.0f), FRotator::ZeroRotator, PlazaStoneMat);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 360.0f, 58.0f, SqPos + FVector(0.0f, 0.0f, 38.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 325.0f, 44.0f, SqPos + FVector(0.0f, 0.0f, 48.0f), FRotator::ZeroRotator, WaterGlowMat);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 86.0f, 180.0f, SqPos + FVector(0.0f, 0.0f, 130.0f), FRotator::ZeroRotator, CreamStuccoMat);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 165.0f, 28.0f, SqPos + FVector(0.0f, 0.0f, 215.0f), FRotator::ZeroRotator, CreamStuccoMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 55.0f, 140.0f, SqPos + FVector(0.0f, 0.0f, 290.0f), FRotator::ZeroRotator, WaterGlowMat);
+
+	// --- Pappy's Antiques & Curiosities Storefront (X=-4200, Y=3800) ---
+	const FVector ShopPos(-4200.0f, 3800.0f, 0.0f);
+	// Paved pull-in parking apron connecting Maplewood Blvd to Pappy's Shop
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2800.0f, 2400.0f, 8.0f), FVector(-4200.0f, 2100.0f, 2.0f), FRotator::ZeroRotator, PlazaStoneMat);
+	// Warm Brick Storefront Building
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2100.0f, 1350.0f, 780.0f), ShopPos + FVector(0.0f, 0.0f, 390.0f), FRotator::ZeroRotator, BrickMat, true);
+	// Cream Architectural Cornice & Parapet
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2200.0f, 1440.0f, 64.0f), ShopPos + FVector(0.0f, 0.0f, 800.0f), FRotator::ZeroRotator, CreamStuccoMat);
+	// Gold-framed Rooftop Marquee Board
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1540.0f, 80.0f, 220.0f), ShopPos + FVector(0.0f, -660.0f, 940.0f), FRotator::ZeroRotator, DarkSlateMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1580.0f, 40.0f, 22.0f), ShopPos + FVector(0.0f, -685.0f, 1050.0f), FRotator::ZeroRotator, GoldTrimMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1580.0f, 40.0f, 22.0f), ShopPos + FVector(0.0f, -685.0f, 830.0f), FRotator::ZeroRotator, GoldTrimMat);
+	// Striped Red & Cream Awning over storefront
+	for (int32 s = -5; s <= 5; ++s)
+	{
+		UMaterialInstanceDynamic* StripeMat = (FMath::Abs(s) % 2 == 0) ? AwningRedMat : CreamStuccoMat;
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(165.0f, 310.0f, 22.0f), ShopPos + FVector(s * 168.0f, -810.0f, 440.0f), FRotator(0.0f, 0.0f, 18.0f), StripeMat);
+	}
+	// Glowing Display Windows + Center Door
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(560.0f, 24.0f, 260.0f), ShopPos + FVector(-540.0f, -680.0f, 210.0f), FRotator::ZeroRotator, WarmDisplayMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(560.0f, 24.0f, 260.0f), ShopPos + FVector( 540.0f, -680.0f, 210.0f), FRotator::ZeroRotator, WarmDisplayMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(220.0f, 26.0f, 290.0f), ShopPos + FVector(   0.0f, -680.0f, 145.0f), FRotator::ZeroRotator, DarkSlateMat);
+
+	if (UPointLightComponent* ShopLight = NewObject<UPointLightComponent>(this, TEXT("PappysShopLight")))
+	{
+		ShopLight->SetLightColor(FLinearColor(1.0f, 0.82f, 0.44f));
+		ShopLight->SetIntensity(12000.0f);
+		ShopLight->SetAttenuationRadius(2400.0f);
+		ShopLight->SetRelativeLocation(ShopPos + FVector(0.0f, -920.0f, 420.0f));
+		ShopLight->SetupAttachment(WorldRoot);
+		ShopLight->RegisterComponent();
+	}
+
+	// Shop Dropoff Zone right in front of Pappy's Antiques
+	World->SpawnActor<AShopDropoffZone>(AShopDropoffZone::StaticClass(), FVector(-4200.0f, 2450.0f, 0.0f), FRotator::ZeroRotator, SpawnParams);
+
+	// --- Pay 'n' Patina Neon Drive-Through VW Respray Garage (X=-4200, Y=-3600) ---
+	const FVector SprayPos(-4200.0f, -3600.0f, 0.0f);
+	// Paved driveway connecting Maplewood Blvd to Pay 'n' Patina
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2600.0f, 3400.0f, 8.0f), FVector(-4200.0f, -2200.0f, 2.0f), FRotator::ZeroRotator, PlazaStoneMat);
+	// Open Drive-Through Garage Pillars & Roof Canopy (clear through-bay on X and Y!)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 120.0f, 520.0f), SprayPos + FVector(-680.0f, -480.0f, 260.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 120.0f, 520.0f), SprayPos + FVector( 680.0f, -480.0f, 260.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 120.0f, 520.0f), SprayPos + FVector(-680.0f,  480.0f, 260.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 120.0f, 520.0f), SprayPos + FVector( 680.0f,  480.0f, 260.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	// Sleek Mid-Century Winged Roof + Neon Cyan & Coral Tubing
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1720.0f, 1260.0f, 80.0f), SprayPos + FVector(0.0f, 0.0f, 550.0f), FRotator::ZeroRotator, DarkSlateMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1750.0f, 26.0f, 26.0f), SprayPos + FVector(0.0f, 640.0f, 555.0f), FRotator::ZeroRotator, NeonCyanMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1750.0f, 26.0f, 26.0f), SprayPos + FVector(0.0f, -640.0f, 555.0f), FRotator::ZeroRotator, NeonCoralMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1100.0f, 60.0f, 180.0f), SprayPos + FVector(0.0f, 560.0f, 690.0f), FRotator::ZeroRotator, NeonCoralMat);
+
+	if (UPointLightComponent* SprayLight = NewObject<UPointLightComponent>(this, TEXT("PayNPatinaLight")))
+	{
+		SprayLight->SetLightColor(FLinearColor(0.22f, 0.96f, 0.94f));
+		SprayLight->SetIntensity(14000.0f);
+		SprayLight->SetAttenuationRadius(2200.0f);
+		SprayLight->SetRelativeLocation(SprayPos + FVector(0.0f, 0.0f, 460.0f));
+		SprayLight->SetupAttachment(WorldRoot);
+		SprayLight->RegisterComponent();
+	}
+
+	World->SpawnActor<APayNPatinaTrigger>(APayNPatinaTrigger::StaticClass(), SprayPos, FRotator::ZeroRotator, SpawnParams);
+
+	// --- Mid-Century Chrome Diner ("Patina's Pancakes", X=4600, Y=3800) ---
+	const FVector DinerPos(4600.0f, 3800.0f, 0.0f);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2400.0f, 1900.0f, 8.0f), DinerPos + FVector(0.0f, -700.0f, 2.0f), FRotator::ZeroRotator, PlazaStoneMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1950.0f, 1100.0f, 420.0f), DinerPos + FVector(0.0f, 0.0f, 210.0f), FRotator::ZeroRotator, ChromeMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 550.0f, 1960.0f, DinerPos + FVector(0.0f, 0.0f, 420.0f), FRotator(90.0f, 0.0f, 0.0f), ChromeMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1980.0f, 30.0f, 34.0f), DinerPos + FVector(0.0f, -560.0f, 395.0f), FRotator::ZeroRotator, NeonCoralMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1980.0f, 30.0f, 24.0f), DinerPos + FVector(0.0f, -560.0f, 355.0f), FRotator::ZeroRotator, NeonCyanMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1580.0f, 24.0f, 180.0f), DinerPos + FVector(0.0f, -555.0f, 215.0f), FRotator::ZeroRotator, WarmDisplayMat);
+	// Diner Atomic Pylon Sign
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 28.0f, 920.0f, DinerPos + FVector(-1080.0f, -860.0f, 460.0f), FRotator::ZeroRotator, ChromeMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(460.0f, 85.0f, 220.0f), DinerPos + FVector(-1080.0f, -860.0f, 780.0f), FRotator(0.0f, 18.0f, 0.0f), NeonCoralMat);
+
+	// --- Vintage Art-Deco Cinema ("The Starburst Theater", X=5200, Y=-3800) ---
+	const FVector CinemaPos(5200.0f, -3800.0f, 0.0f);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2100.0f, 1600.0f, 920.0f), CinemaPos + FVector(0.0f, 0.0f, 460.0f), FRotator::ZeroRotator, CreamStuccoMat, true);
+	// Stepped Art-Deco Tower & Glowing Vertical Blade Fin
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(680.0f, 520.0f, 460.0f), CinemaPos + FVector(0.0f, 640.0f, 1140.0f), FRotator::ZeroRotator, CreamStuccoMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(110.0f, 180.0f, 720.0f), CinemaPos + FVector(0.0f, 880.0f, 1120.0f), FRotator::ZeroRotator, GoldTrimMat);
+	// Projecting Theater Marquee & Red Velvet Canopy
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 440.0f, 190.0f), CinemaPos + FVector(0.0f, 960.0f, 460.0f), FRotator::ZeroRotator, WarmDisplayMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1240.0f, 460.0f, 28.0f), CinemaPos + FVector(0.0f, 960.0f, 565.0f), FRotator::ZeroRotator, NeonCoralMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(520.0f, 420.0f, 16.0f), CinemaPos + FVector(0.0f, 960.0f, 8.0f), FRotator::ZeroRotator, VelvetRedMat);
+}
+
+void ASanPatinaWorldBuilder::BuildDistrict3_GildedHills()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UMaterialInstanceDynamic* StuccoMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.96f, 0.93f, 0.86f));
+	UMaterialInstanceDynamic* TerracottaMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.74f, 0.31f, 0.18f));
+	UMaterialInstanceDynamic* MarbleColMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.95f, 0.92f));
+	UMaterialInstanceDynamic* LawnEmeraldMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.18f, 0.56f, 0.22f));
+	UMaterialInstanceDynamic* BegoniaPinkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.24f, 0.46f), 0.22f);
+	UMaterialInstanceDynamic* WarmWinMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.88f, 0.58f), 1.1f);
+	UMaterialInstanceDynamic* PoolAquaMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.82f, 0.92f), 0.9f);
+	UMaterialInstanceDynamic* HedgeMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.12f, 0.36f, 0.14f));
+
+	// Helper lambda to sculpt a Grand Mid-Century / Mediterranean Estate Mansion
+	auto BuildEstateMansion = [&](const FVector& Center, float ScaleX)
+	{
+		// Manicured HOA Emerald Lawn
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(4600.0f * ScaleX, 3800.0f, 10.0f), Center + FVector(0.0f, 1300.0f, 3.0f), FRotator::ZeroRotator, LawnEmeraldMat);
+
+		// Main 2-story Villa Wing + Side Wings
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2400.0f * ScaleX, 1450.0f, 820.0f), Center + FVector(0.0f, 0.0f, 410.0f), FRotator::ZeroRotator, StuccoMat, true);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(900.0f * ScaleX, 1750.0f, 640.0f), Center + FVector(-1450.0f * ScaleX, 240.0f, 320.0f), FRotator::ZeroRotator, StuccoMat, true);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(900.0f * ScaleX, 1750.0f, 640.0f), Center + FVector( 1450.0f * ScaleX, 240.0f, 320.0f), FRotator::ZeroRotator, StuccoMat, true);
+
+		// Terracotta Pitched Roofs
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2650.0f * ScaleX, 920.0f, 34.0f), Center + FVector(0.0f, -380.0f, 940.0f), FRotator(0.0f, 0.0f, -20.0f), TerracottaMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(2650.0f * ScaleX, 920.0f, 34.0f), Center + FVector(0.0f,  380.0f, 940.0f), FRotator(0.0f, 0.0f,  20.0f), TerracottaMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1040.0f * ScaleX, 1880.0f, 34.0f), Center + FVector(-1450.0f * ScaleX, 240.0f, 670.0f), FRotator::ZeroRotator, TerracottaMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1040.0f * ScaleX, 1880.0f, 34.0f), Center + FVector( 1450.0f * ScaleX, 240.0f, 670.0f), FRotator::ZeroRotator, TerracottaMat);
+
+		// Grand Classical Portico Columns
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1100.0f, 440.0f, 60.0f), Center + FVector(0.0f, 920.0f, 700.0f), FRotator::ZeroRotator, MarbleColMat);
+		for (int32 c = -2; c <= 2; ++c)
+		{
+			if (c == 0) continue;
+			FGTAMeshHelper::AddCylinder(this, WorldRoot, 32.0f, 660.0f, Center + FVector(c * 240.0f, 1060.0f, 330.0f), FRotator::ZeroRotator, MarbleColMat, true);
+		}
+
+		// Warm Mansion Windows
+		for (int32 w = -2; w <= 2; ++w)
+		{
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(180.0f, 24.0f, 210.0f), Center + FVector(w * 420.0f * ScaleX, 730.0f, 560.0f), FRotator::ZeroRotator, WarmWinMat);
+		}
+
+		// Prized HOA Begonia Flowerbeds & Trimmed Hedges
+		for (int32 b = -3; b <= 3; ++b)
+		{
+			FGTAMeshHelper::AddBox(this, WorldRoot, FVector(340.0f, 160.0f, 48.0f), Center + FVector(b * 540.0f * ScaleX, 1380.0f, 24.0f), FRotator::ZeroRotator, HedgeMat);
+			FGTAMeshHelper::AddSphere(this, WorldRoot, 54.0f, Center + FVector(b * 540.0f * ScaleX, 1380.0f, 62.0f), FVector(2.2f, 1.1f, 0.65f), BegoniaPinkMat);
+		}
+
+		// Backyard Sparkling Pool
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 680.0f, 16.0f), Center + FVector(0.0f, -1380.0f, 8.0f), FRotator::ZeroRotator, MarbleColMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1040.0f, 540.0f, 12.0f), Center + FVector(0.0f, -1380.0f, 14.0f), FRotator::ZeroRotator, PoolAquaMat);
+	};
+
+	// Mansion 1: West Villa (X=13400, Y=-15600)
+	const FVector WestVillaPos(13400.0f, -15600.0f, 0.0f);
+	BuildEstateMansion(WestVillaPos, 1.0f);
+	if (AHOALawnViolationZone* Lawn1 = World->SpawnActor<AHOALawnViolationZone>(AHOALawnViolationZone::StaticClass(), WestVillaPos + FVector(0.0f, 1900.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		Lawn1->InitZone(FVector(2200.0f, 1300.0f, 300.0f));
+	}
+
+	// Mansion 2: Grand Hilltop Estate (X=20600, Y=-17000)
+	const FVector GrandEstatePos(20600.0f, -17000.0f, 0.0f);
+	BuildEstateMansion(GrandEstatePos, 1.12f);
+	if (AHOALawnViolationZone* Lawn2 = World->SpawnActor<AHOALawnViolationZone>(AHOALawnViolationZone::StaticClass(), GrandEstatePos + FVector(0.0f, 2000.0f, 0.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		Lawn2->InitZone(FVector(2500.0f, 1400.0f, 300.0f));
+	}
+
+	// Scenic Cypress / Deciduous Trees around Gilded Hills
+	AddPalmTree(FVector(11400.0f, -11400.0f, 0.0f), 850.0f, 20.0f);
+	AddPalmTree(FVector(15800.0f, -11400.0f, 0.0f), 880.0f, 140.0f);
+	AddPalmTree(FVector(18200.0f, -11400.0f, 0.0f), 860.0f, 65.0f);
+	AddPalmTree(FVector(22800.0f, -11400.0f, 0.0f), 900.0f, -30.0f);
+	AddDeciduousTree(FVector(16900.0f, -15500.0f, 0.0f), 1.35f, FLinearColor(0.20f, 0.48f, 0.22f), 21);
+	AddDeciduousTree(FVector(17200.0f, -18400.0f, 0.0f), 1.25f, FLinearColor(0.84f, 0.56f, 0.16f), 22);
+
+	// --- 10 Collectible Estate Sale Antiques on Draped Tables ---
+	AddEstateDisplayTable(WestVillaPos + FVector(-950.0f,  1750.0f, 0.0f),
+		TEXT("atomic_starburst_clock_1958"), TEXT("1958 Atomic Starburst Clock"), 620, 1,
+		TEXT("Solid spun brass rays—ticks quieter than a well-tuned Beetle!"),
+		TEXT("SIR! THAT 1958 STARBURST CLOCK WAS TAGGED FOR EARLY BIRD NUMBER ONE!"));
+
+	AddEstateDisplayTable(WestVillaPos + FVector(   0.0f,  1950.0f, 0.0f),
+		TEXT("cream_leather_lockbox_1952"), TEXT("1952 Cream Leather Lockbox"), 480, 1,
+		TEXT("Stitched cream calfskin with original brass clasp!"),
+		TEXT("EXCUSE ME! YOU DID NOT PAY THE ESTATE CASHIER FOR THAT LOCKBOX!"));
+
+	AddEstateDisplayTable(WestVillaPos + FVector( 950.0f,  1750.0f, 0.0f),
+		TEXT("tiffany_dragonfly_lamp_1912"), TEXT("1912 Tiffany Dragonfly Lamp"), 940, 2,
+		TEXT("Leaded turquoise stained glass—pure museum crown jewel!"),
+		TEXT("ALERT HOA SECURITY! HE'S CARRYING THE 1912 TIFFANY LAMP!"));
+
+	AddEstateDisplayTable(WestVillaPos + FVector(-1550.0f, 2450.0f, 0.0f),
+		TEXT("grandfather_clock_1895"), TEXT("1895 Grandfather Clock"), 880, 2,
+		TEXT("Hand-carved walnut chimes on the quarter-hour!"),
+		TEXT("HOW IS THAT GENTLEMAN LIFTING AN ENTIRE GRANDFATHER CLOCK?!"));
+
+	AddEstateDisplayTable(WestVillaPos + FVector( 1550.0f, 2450.0f, 0.0f),
+		TEXT("vw_porcelain_dealership_sign_1961"), TEXT("1961 VW Porcelain Dealership Sign"), 1180, 2,
+		TEXT("Heavy cobalt-blue German enamel—belongs on Pappy's Barn!"),
+		TEXT("HEY! THAT 1961 VOLKSWAGEN SIGN WAS RESERVED FOR THE MAYOR!"));
+
+	AddEstateDisplayTable(GrandEstatePos + FVector(-1150.0f, 1850.0f, 0.0f),
+		TEXT("eames_lounge_chair_1956"), TEXT("1956 Eames Lounge Chair"), 820, 1,
+		TEXT("Molded rosewood plywood and butter-soft mid-century leather!"),
+		TEXT("SIR! KINDLY SET DOWN THAT MID-CENTURY LOUNGE CHAIR!"));
+
+	AddEstateDisplayTable(GrandEstatePos + FVector(  -50.0f, 2100.0f, 0.0f),
+		TEXT("brass_ship_telegraph_1948"), TEXT("1948 Brass Ship Telegraph"), 710, 1,
+		TEXT("Full Ahead! Solid marine bronze engine-order telegraph!"),
+		TEXT("STOP! HE'S RINGING THE SHIP TELEGRAPH ON THE FRONT LAWN!"));
+
+	AddEstateDisplayTable(GrandEstatePos + FVector( 1150.0f, 1850.0f, 0.0f),
+		TEXT("wurlitzer_jukebox_1954"), TEXT("1954 Wurlitzer Jukebox"), 1320, 3,
+		TEXT("Bubble-tube chrome classic loaded with 45rpm rockabilly!"),
+		TEXT("CODE 3 POLITE PURSUIT! SOMEONE STRAPPED A WURLITZER JUKEBOX TO A VW!"));
+
+	AddEstateDisplayTable(GrandEstatePos + FVector(-1650.0f, 2750.0f, 0.0f),
+		TEXT("art_deco_radio_1938"), TEXT("1938 Art Deco Radio"), 560, 1,
+		TEXT("Warm glowing vacuum tubes and burled walnut cathedral cabinet!"),
+		TEXT("SIR! THAT 1938 RADIO HASN'T BEEN CLEARED BY ESTATE CHECKOUT!"));
+
+	AddEstateDisplayTable(GrandEstatePos + FVector( 1650.0f, 2750.0f, 0.0f),
+		TEXT("mid_century_bar_cart_1962"), TEXT("1962 Mid-Century Bar Cart"), 650, 1,
+		TEXT("Rolling brass-and-walnut tea & lemonade hospitality cart!"),
+		TEXT("DISPATCH! HE'S ROLLING AWAY WITH THE 1962 BAR CART!"));
+
+	// --- 4 Patrolling HOA Security Golf Carts ---
+	auto SpawnHOACart = [&](const FVector& StartPos, const TArray<FVector>& Waypoints)
+	{
+		if (AHOAPatrolCart* Cart = World->SpawnActor<AHOAPatrolCart>(AHOAPatrolCart::StaticClass(), StartPos, FRotator::ZeroRotator, SpawnParams))
+		{
+			Cart->PatrolWaypoints = Waypoints;
+		}
+	};
+
+	SpawnHOACart(FVector(11200.0f, -10400.0f, 30.0f), {
+		FVector(11200.0f, -10400.0f, 30.0f),
+		FVector(16800.0f, -10400.0f, 30.0f),
+		FVector(16800.0f, -13800.0f, 30.0f),
+		FVector(10600.0f, -13800.0f, 30.0f)
+	});
+
+	SpawnHOACart(FVector(23400.0f, -10400.0f, 30.0f), {
+		FVector(23400.0f, -10400.0f, 30.0f),
+		FVector(23400.0f, -20400.0f, 30.0f),
+		FVector(17600.0f, -20400.0f, 30.0f),
+		FVector(17600.0f, -10400.0f, 30.0f)
+	});
+
+	SpawnHOACart(FVector(10600.0f, -20400.0f, 30.0f), {
+		FVector(10600.0f, -20400.0f, 30.0f),
+		FVector(17400.0f, -20400.0f, 30.0f),
+		FVector(17400.0f, -16200.0f, 30.0f),
+		FVector(10600.0f, -16200.0f, 30.0f)
+	});
+
+	SpawnHOACart(FVector(15000.0f, -5200.0f, 30.0f), {
+		FVector(15000.0f, -5200.0f, 30.0f),
+		FVector(15000.0f, -10400.0f, 30.0f),
+		FVector(20400.0f, -10400.0f, 30.0f),
+		FVector(15000.0f, -10400.0f, 30.0f)
+	});
+}
+
+void ASanPatinaWorldBuilder::BuildDistrict4_BaysideBoardwalk()
+{
+	UMaterialInstanceDynamic* SandMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.91f, 0.82f, 0.58f));
+	UMaterialInstanceDynamic* OceanMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.06f, 0.38f, 0.58f), 0.14f);
+	UMaterialInstanceDynamic* SurfFoamMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.86f, 0.96f, 0.98f), 0.35f);
+	UMaterialInstanceDynamic* PierTimberMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.46f, 0.34f, 0.22f));
+	UMaterialInstanceDynamic* PilingMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.28f, 0.21f, 0.15f));
+	UMaterialInstanceDynamic* PoleMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.84f, 0.86f, 0.88f));
+	UMaterialInstanceDynamic* LighthouseWhiteMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.96f, 0.96f, 0.95f));
+	UMaterialInstanceDynamic* LighthouseRedMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.82f, 0.12f, 0.12f));
+	UMaterialInstanceDynamic* DarkIronMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.16f, 0.18f));
+	UMaterialInstanceDynamic* BeaconGlowMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.90f, 0.52f), 4.5f);
+	UMaterialInstanceDynamic* RockMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.36f, 0.35f, 0.34f));
+	UMaterialInstanceDynamic* BannerBlueMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.10f, 0.42f, 0.82f), 0.65f);
+
+	// --- Golden Sandy Beach & Vast Shimmering Pacific Ocean Bay ---
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(8200.0f, 46000.0f, 96.0f), FVector(32500.0f, -2000.0f, -46.0f), FRotator::ZeroRotator, SandMat, true, TEXT("BaysideGoldenBeach"));
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(84000.0f, 130000.0f, 20.0f), FVector(77500.0f, -2000.0f, -48.0f), FRotator::ZeroRotator, OceanMat, false, TEXT("PacificCoastalBay"));
+	// Shimmering white surf strip along shoreline
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(380.0f, 52000.0f, 8.0f), FVector(36400.0f, -2000.0f, -34.0f), FRotator::ZeroRotator, SurfFoamMat);
+
+	// --- Palm Boulevard along Bayside ---
+	for (float Y = -7200.0f; Y <= 7200.0f; Y += 1800.0f)
+	{
+		if (FMath::Abs(Y) > 1000.0f)
+		{
+			AddPalmTree(FVector(28500.0f, Y, 0.0f), 840.0f, Y * 0.06f);
+			AddStreetLamp(FVector(26900.0f, Y, 0.0f), 0.0f, false);
+		}
+	}
+
+	// --- Bayside Coastal Swap Meet Pop-Up Tents & VW Club Car Show Archway ---
+	const TArray<FLinearColor> TentColors = {
+		FLinearColor(0.84f, 0.18f, 0.16f),
+		FLinearColor(0.14f, 0.72f, 0.74f),
+		FLinearColor(0.92f, 0.70f, 0.14f),
+		FLinearColor(0.20f, 0.64f, 0.34f),
+		FLinearColor(0.92f, 0.38f, 0.24f),
+		FLinearColor(0.18f, 0.36f, 0.78f)
+	};
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		AddSwapMeetTent(FVector(30400.0f, -4400.0f + i * 1150.0f, 0.0f), 0.0f, TentColors[i % TentColors.Num()], PoleMat);
+		AddSwapMeetTent(FVector(32400.0f,  1500.0f + i * 1150.0f, 0.0f), 180.0f, TentColors[(i + 2) % TentColors.Num()], PoleMat);
+	}
+
+	// Vintage Air-Cooled VW Club Car Show Welcome Archway (X=29200, Y=2400)
+	const FVector ArchPos(29200.0f, 2400.0f, 0.0f);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 24.0f, 520.0f, ArchPos + FVector(-560.0f, 0.0f, 260.0f), FRotator::ZeroRotator, PoleMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 24.0f, 520.0f, ArchPos + FVector( 560.0f, 0.0f, 260.0f), FRotator::ZeroRotator, PoleMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1200.0f, 40.0f, 150.0f), ArchPos + FVector(0.0f, 0.0f, 480.0f), FRotator::ZeroRotator, BannerBlueMat);
+
+	// --- Timber Boardwalk Pier Jutting Out Over the Bay (X=34400 .. 44200, Y=0) ---
+	// Gentle entry ramp from beach up to pier deck (Z = 0 -> 130)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1280.0f, 920.0f, 26.0f), FVector(34950.0f, 0.0f, 62.0f), FRotator(6.0f, 0.0f, 0.0f), PierTimberMat, true);
+	// Main elevated pier boardwalk deck
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(8800.0f, 940.0f, 34.0f), FVector(39900.0f, 0.0f, 122.0f), FRotator::ZeroRotator, PierTimberMat, true, TEXT("BaysideBoardwalkPier"));
+	// Pier end scenic overlook deck
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1400.0f, 1700.0f, 34.0f), FVector(44400.0f, 0.0f, 122.0f), FRotator::ZeroRotator, PierTimberMat, true);
+
+	// Timber pilings, side rails & glowing pier lamps
+	for (float X = 35800.0f; X <= 44400.0f; X += 1050.0f)
+	{
+		FGTAMeshHelper::AddCylinder(this, WorldRoot, 32.0f, 440.0f, FVector(X, -420.0f, -80.0f), FRotator::ZeroRotator, PilingMat);
+		FGTAMeshHelper::AddCylinder(this, WorldRoot, 32.0f, 440.0f, FVector(X,  420.0f, -80.0f), FRotator::ZeroRotator, PilingMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 18.0f, 110.0f), FVector(X, -450.0f, 188.0f), FRotator::ZeroRotator, PierTimberMat);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(18.0f, 18.0f, 110.0f), FVector(X,  450.0f, 188.0f), FRotator::ZeroRotator, PierTimberMat);
+	}
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(8600.0f, 16.0f, 16.0f), FVector(39900.0f, -450.0f, 236.0f), FRotator::ZeroRotator, PierTimberMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(8600.0f, 16.0f, 16.0f), FVector(39900.0f,  450.0f, 236.0f), FRotator::ZeroRotator, PierTimberMat);
+	AddStreetLamp(FVector(37800.0f, -400.0f, 138.0f), 90.0f, false);
+	AddStreetLamp(FVector(41400.0f,  400.0f, 138.0f), -90.0f, false);
+	AddStreetLamp(FVector(44200.0f,  680.0f, 138.0f), -90.0f, true);
+
+	// --- Towering Red-and-White San Patina Coastal Lighthouse (X=44200, Y=-1650) ---
+	const FVector LHPos(44200.0f, -1650.0f, 0.0f);
+	// Rocky breakwater island base
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 720.0f, FVector(1.5f, 1.4f, 0.65f), 41, LHPos + FVector(0.0f, 0.0f, 80.0f), RockMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 420.0f, FVector(1.2f, 1.1f, 0.7f), 43, LHPos + FVector(-560.0f, 340.0f, 40.0f), RockMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.3f, 1.0f, 0.6f), 47, LHPos + FVector(520.0f, -320.0f, 40.0f), RockMat, true);
+
+	// Red-and-White Striped Cylindrical Tower (24m tall!)
+	const float BandHeights[6] = { 360.0f, 360.0f, 360.0f, 360.0f, 360.0f, 360.0f };
+	float CurZ = 220.0f;
+	for (int32 b = 0; b < 6; ++b)
+	{
+		const float Rad = FMath::Lerp(320.0f, 195.0f, static_cast<float>(b) / 5.0f);
+		UMaterialInstanceDynamic* BandMat = (b % 2 == 0) ? LighthouseWhiteMat : LighthouseRedMat;
+		FGTAMeshHelper::AddCylinder(this, WorldRoot, Rad, BandHeights[b], LHPos + FVector(0.0f, 0.0f, CurZ + BandHeights[b] * 0.5f), FRotator::ZeroRotator, BandMat, true);
+		CurZ += BandHeights[b];
+	}
+	// Black Iron Gallery Deck, Lantern Room & Red Cupola
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 270.0f, 34.0f, LHPos + FVector(0.0f, 0.0f, CurZ + 17.0f), FRotator::ZeroRotator, DarkIronMat);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 170.0f, 260.0f, LHPos + FVector(0.0f, 0.0f, CurZ + 160.0f), FRotator::ZeroRotator, BeaconGlowMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 225.0f, 220.0f, LHPos + FVector(0.0f, 0.0f, CurZ + 380.0f), FRotator::ZeroRotator, LighthouseRedMat);
+
+	if (UPointLightComponent* BeaconLight = NewObject<UPointLightComponent>(this, TEXT("LighthouseBeaconLight")))
+	{
+		BeaconLight->SetLightColor(FLinearColor(1.0f, 0.88f, 0.48f));
+		BeaconLight->SetIntensity(85000.0f);
+		BeaconLight->SetAttenuationRadius(12000.0f);
+		BeaconLight->SetRelativeLocation(LHPos + FVector(0.0f, 0.0f, CurZ + 180.0f));
+		BeaconLight->SetupAttachment(WorldRoot);
+		BeaconLight->RegisterComponent();
+	}
+}
+
+void ASanPatinaWorldBuilder::BuildDistrict5_CavernAndSanctuary()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	UMaterialInstanceDynamic* LimestoneMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.20f, 0.21f, 0.24f));
+	UMaterialInstanceDynamic* WetStoneMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.15f, 0.19f, 0.22f));
+	UMaterialInstanceDynamic* RiverGlowMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.10f, 0.82f, 0.86f), 2.1f);
+	UMaterialInstanceDynamic* BridgeWoodMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.42f, 0.28f, 0.16f));
+	UMaterialInstanceDynamic* StalactiteMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.28f, 0.29f, 0.32f));
+
+	// =========================================================================
+	// PART A: WHISPERING HOLLOW CAVERN (Origin X=0, Y=-28000, Z=-6000)
+	// Enclosed 56m x 110m subterranean limestone cavern
+	// =========================================================================
+	const FVector CavernCenter(0.0f, -33500.0f, -6000.0f);
+
+	// Solid Floor, Ceiling & Enclosing Walls (with collision, light-tight for Lumen mood!)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(5800.0f, 11400.0f, 120.0f), CavernCenter + FVector(0.0f, 0.0f, -60.0f), FRotator::ZeroRotator, WetStoneMat, true, TEXT("CavernFloor"));
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(6200.0f, 11800.0f, 180.0f), CavernCenter + FVector(0.0f, 0.0f, 1420.0f), FRotator::ZeroRotator, LimestoneMat, true, TEXT("CavernCeiling"));
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(240.0f, 11600.0f, 1540.0f), CavernCenter + FVector(-2900.0f, 0.0f, 700.0f), FRotator::ZeroRotator, LimestoneMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(240.0f, 11600.0f, 1540.0f), CavernCenter + FVector( 2900.0f, 0.0f, 700.0f), FRotator::ZeroRotator, LimestoneMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(6000.0f, 240.0f, 1540.0f), CavernCenter + FVector(0.0f,  5700.0f, 700.0f), FRotator::ZeroRotator, LimestoneMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(6000.0f, 240.0f, 1540.0f), CavernCenter + FVector(0.0f, -5700.0f, 700.0f), FRotator::ZeroRotator, LimestoneMat, true);
+
+	// Organic Cavern Wall Boulders, Stalactites & Stalagmites
+	for (int32 i = 0; i < 11; ++i)
+	{
+		const float Y = -28600.0f - i * 980.0f;
+		FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.1f, 1.3f, 1.7f), 100 + i, FVector(-2550.0f, Y, -5520.0f), LimestoneMat, true);
+		FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.1f, 1.3f, 1.7f), 200 + i, FVector( 2550.0f, Y, -5520.0f), LimestoneMat, true);
+
+		// Hanging Stalactites
+		const float SX = (i % 2 == 0 ? -1050.0f : 1100.0f);
+		FGTAMeshHelper::AddCone(this, WorldRoot, 110.0f, 440.0f, FVector(SX, Y, -4820.0f), FRotator(180.0f, 0.0f, 0.0f), StalactiteMat);
+		// Rising Stalagmites along walls
+		FGTAMeshHelper::AddCone(this, WorldRoot, 95.0f, 340.0f, FVector(-SX * 1.45f, Y - 240.0f, -5830.0f), FRotator::ZeroRotator, StalactiteMat, true);
+	}
+
+	// Twin Stalagmites landmark near Glyph III
+	FGTAMeshHelper::AddCone(this, WorldRoot, 140.0f, 560.0f, FVector(850.0f, -34900.0f, -5720.0f), FRotator::ZeroRotator, StalactiteMat, true);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 115.0f, 440.0f, FVector(1080.0f, -35150.0f, -5780.0f), FRotator::ZeroRotator, StalactiteMat, true);
+
+	// Glowing Turquoise Subterranean River & Planked Timber Footbridge (Y=-33000)
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(5600.0f, 760.0f, 18.0f), FVector(0.0f, -33000.0f, -5992.0f), FRotator(0.0f, 12.0f, 0.0f), RiverGlowMat);
+	// Sturdy Planked Footbridge spanning the river
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(820.0f, 1280.0f, 24.0f), FVector(0.0f, -33000.0f, -5978.0f), FRotator::ZeroRotator, BridgeWoodMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(22.0f, 1280.0f, 16.0f), FVector(-390.0f, -33000.0f, -5895.0f), FRotator::ZeroRotator, BridgeWoodMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(22.0f, 1280.0f, 16.0f), FVector( 390.0f, -33000.0f, -5895.0f), FRotator::ZeroRotator, BridgeWoodMat);
+
+	// Glowing Turquoise Crystal Clusters & Flickering Amber Torch Sconces
+	const FLinearColor TealCrystal(0.14f, 0.90f, 0.94f);
+	const FLinearColor AmethystCrystal(0.62f, 0.28f, 0.98f);
+	AddCrystalCluster(FVector(-1950.0f, -29400.0f, -6000.0f), TealCrystal, 1.3f, true);
+	AddCrystalCluster(FVector( 1950.0f, -32400.0f, -6000.0f), TealCrystal, 1.5f, true);
+	AddCrystalCluster(FVector(-1850.0f, -33600.0f, -6000.0f), AmethystCrystal, 1.4f, true);
+	AddCrystalCluster(FVector( 1850.0f, -36400.0f, -6000.0f), TealCrystal, 1.4f, true);
+	AddCrystalCluster(FVector( -900.0f, -38100.0f, -6000.0f), TealCrystal, 1.2f, false);
+	AddCrystalCluster(FVector(  900.0f, -38100.0f, -6000.0f), TealCrystal, 1.2f, false);
+
+	AddTorchSconce(FVector(-520.0f, -28700.0f, -6000.0f), true);
+	AddTorchSconce(FVector( 520.0f, -28700.0f, -6000.0f), false);
+	AddTorchSconce(FVector(-500.0f, -32300.0f, -6000.0f), true);
+	AddTorchSconce(FVector( 500.0f, -33700.0f, -6000.0f), true);
+	AddTorchSconce(FVector(-580.0f, -37900.0f, -6000.0f), true);
+	AddTorchSconce(FVector( 580.0f, -37900.0f, -6000.0f), false);
+
+	// --- 4 Ancient Hieroglyph Monoliths (exact ClueIds & SymbolTypes from GTAGameState + GTAInteractables) ---
+	if (AHieroglyphPanel* G1 = World->SpawnActor<AHieroglyphPanel>(AHieroglyphPanel::StaticClass(), FVector(-1550.0f, -29650.0f, -6000.0f), FRotator(0.0f, 35.0f, 0.0f), SpawnParams))
+	{
+		G1->InitGlyph(TEXT("glyph_1_three_peaks"), TEXT("three_peaks"));
+	}
+	if (AHieroglyphPanel* G2 = World->SpawnActor<AHieroglyphPanel>(AHieroglyphPanel::StaticClass(), FVector(1680.0f, -32050.0f, -6000.0f), FRotator(0.0f, -145.0f, 0.0f), SpawnParams))
+	{
+		G2->InitGlyph(TEXT("glyph_2_water_serpent"), TEXT("water_serpent"));
+	}
+	if (AHieroglyphPanel* G3 = World->SpawnActor<AHieroglyphPanel>(AHieroglyphPanel::StaticClass(), FVector(1520.0f, -35250.0f, -6000.0f), FRotator(0.0f, -155.0f, 0.0f), SpawnParams))
+	{
+		G3->InitGlyph(TEXT("glyph_3_starburst_bear"), TEXT("starburst_bear"));
+	}
+	if (AHieroglyphPanel* G4 = World->SpawnActor<AHieroglyphPanel>(AHieroglyphPanel::StaticClass(), FVector(-1520.0f, -37250.0f, -6000.0f), FRotator(0.0f, 30.0f, 0.0f), SpawnParams))
+	{
+		G4->InitGlyph(TEXT("glyph_4_great_owl"), TEXT("great_owl"));
+	}
+
+	// --- 2 Cavern Antique Relics ---
+	if (AAntiquePickup* Lantern = World->SpawnActor<AAntiquePickup>(AAntiquePickup::StaticClass(), FVector(1780.0f, -30400.0f, -6000.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		Lantern->InitAntique(
+			TEXT("brass_miners_lantern_1888"),
+			TEXT("1888 Brass Miner's Lantern"),
+			980,
+			0,
+			TEXT("Subterranean heirloom relic—no HOA jurisdiction underground!"),
+			TEXT("Hand-stamped 1888 Blue Ridge coal & copper surveyor's lantern!"));
+	}
+	if (AAntiquePickup* Geode = World->SpawnActor<AAntiquePickup>(AAntiquePickup::StaticClass(), FVector(-1780.0f, -34700.0f, -6000.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		Geode->InitAntique(
+			TEXT("blue_ridge_amethyst_geode"),
+			TEXT("Blue Ridge Amethyst Geode"),
+			1120,
+			0,
+			TEXT("Found sparkling beside the subterranean river!"),
+			TEXT("Cathedral-grade Appalachian amethyst and turquoise quartz cluster!"));
+	}
+
+	// --- Cavern Exit Portal -> Pappy's Homestead ---
+	if (ACavePortal* ExitPortal = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), FVector(0.0f, -28400.0f, -6000.0f), FRotator(0.0f, 180.0f, 0.0f), SpawnParams))
+	{
+		ExitPortal->InitPortal(
+			TEXT("EXIT TO PAPPY'S HOMESTEAD"),
+			TEXT("Return to Blue Ridge Homestead"),
+			FVector(-26000.0f, -5850.0f, 120.0f),
+			TEXT("OVERWORLD"),
+			false);
+	}
+
+	// --- Locked Sun-Stone Archway Portal -> Hidden Sanctuary of the Whispering Valley ---
+	if (ACavePortal* SunArch = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), FVector(0.0f, -38450.0f, -6000.0f), FRotator::ZeroRotator, SpawnParams))
+	{
+		SunArch->InitPortal(
+			TEXT("SUN-STONE ARCHWAY — HIDDEN SANCTUARY"),
+			TEXT("Step into the Whispering Valley Sanctuary"),
+			FVector(0.0f, -45400.0f, 120.0f),
+			TEXT("SANCTUARY"),
+			true);
+	}
+
+	// =========================================================================
+	// PART B: HIDDEN SANCTUARY OF THE WHISPERING VALLEY (Origin X=0, Y=-48000, Z=0)
+	// Sunlit mountain-cliff bowl with waterfall, cedar longhouses, hearth & Elder Tala
+	// =========================================================================
+	const FVector SancOrigin(0.0f, -48000.0f, 0.0f);
+	UMaterialInstanceDynamic* SancGrassMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.54f, 0.22f));
+	UMaterialInstanceDynamic* CliffMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.36f, 0.34f, 0.32f));
+	UMaterialInstanceDynamic* WaterfallMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.36f, 0.90f, 0.98f), 1.9f);
+	UMaterialInstanceDynamic* HearthFireMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.56f, 0.14f), 3.6f);
+
+	// Sunlit Sanctuary Meadow Floor
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(12200.0f, 12200.0f, 120.0f), SancOrigin + FVector(0.0f, 0.0f, -60.0f), FRotator::ZeroRotator, SancGrassMat, true, TEXT("SanctuaryMeadowFloor"));
+
+	// Towering Mountain Cliff Ring encircling the Sanctuary Bowl
+	const int32 CliffCount = 26;
+	for (int32 i = 0; i < CliffCount; ++i)
+	{
+		const float Angle = (static_cast<float>(i) / CliffCount) * TWO_PI;
+		const float R = 5200.0f + FMath::Sin(i * 1.9f) * 350.0f;
+		const FVector CliffPos = SancOrigin + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 950.0f);
+		FGTAMeshHelper::AddBoulder(this, WorldRoot, 1150.0f, FVector(1.3f, 1.2f, 1.9f), 300 + i, CliffPos, CliffMat, true);
+	}
+
+	// Cascading Mountain Waterfall & Crystal Pool on North Cliff
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(860.0f, 180.0f, 2400.0f), SancOrigin + FVector(0.0f, -4550.0f, 1200.0f), FRotator::ZeroRotator, WaterfallMat);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 1180.0f, 16.0f, SancOrigin + FVector(0.0f, -3350.0f, 6.0f), FRotator::ZeroRotator, RiverGlowMat);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 340.0f, FVector(1.2f, 1.0f, 0.7f), 350, SancOrigin + FVector(-1180.0f, -3400.0f, 110.0f), CliffMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 360.0f, FVector(1.3f, 1.0f, 0.75f), 351, SancOrigin + FVector( 1200.0f, -3300.0f, 120.0f), CliffMat, true);
+
+	// 3 Painted Cedar Longhouses
+	AddCedarLonghouse(SancOrigin + FVector(-2550.0f, -300.0f, 0.0f), 25.0f);
+	AddCedarLonghouse(SancOrigin + FVector( 2550.0f, -300.0f, 0.0f), -25.0f);
+	AddCedarLonghouse(SancOrigin + FVector(-2050.0f, -2450.0f, 0.0f), 55.0f);
+
+	// Central Stone Council Hearth Fire & Warm Light
+	for (int32 r = 0; r < 10; ++r)
+	{
+		const float A = (static_cast<float>(r) / 10.0f) * TWO_PI;
+		FGTAMeshHelper::AddBoulder(this, WorldRoot, 48.0f, FVector(1.0f, 1.0f, 0.75f), 400 + r, SancOrigin + FVector(FMath::Cos(A) * 165.0f, FMath::Sin(A) * 165.0f, 22.0f), CliffMat);
+	}
+	FGTAMeshHelper::AddCone(this, WorldRoot, 86.0f, 175.0f, SancOrigin + FVector(0.0f, 0.0f, 88.0f), FRotator::ZeroRotator, HearthFireMat);
+	if (UPointLightComponent* HearthLight = NewObject<UPointLightComponent>(this, TEXT("SanctuaryHearthLight")))
+	{
+		HearthLight->SetLightColor(FLinearColor(1.0f, 0.64f, 0.24f));
+		HearthLight->SetIntensity(16000.0f);
+		HearthLight->SetAttenuationRadius(3200.0f);
+		HearthLight->SetRelativeLocation(SancOrigin + FVector(0.0f, 0.0f, 190.0f));
+		HearthLight->SetupAttachment(WorldRoot);
+		HearthLight->RegisterComponent();
+	}
+
+	// Autumn Oaks & Pines ringing the Sanctuary Meadow
+	AddDeciduousTree(SancOrigin + FVector(-3400.0f,  1500.0f, 0.0f), 1.45f, FLinearColor(0.86f, 0.36f, 0.14f), 61);
+	AddDeciduousTree(SancOrigin + FVector( 3400.0f,  1400.0f, 0.0f), 1.40f, FLinearColor(0.90f, 0.66f, 0.18f), 62);
+	AddDeciduousTree(SancOrigin + FVector( 2800.0f, -2500.0f, 0.0f), 1.35f, FLinearColor(0.22f, 0.50f, 0.20f), 63);
+	AddPineTree(SancOrigin + FVector(-3800.0f, -2000.0f, 0.0f), 1.5f);
+	AddPineTree(SancOrigin + FVector( 3800.0f, -1800.0f, 0.0f), 1.55f);
+
+	// Elder Tala beside the Council Hearth
+	World->SpawnActor<ASanctuaryElder>(ASanctuaryElder::StaticClass(), SancOrigin + FVector(0.0f, -620.0f, 0.0f), FRotator(0.0f, 90.0f, 0.0f), SpawnParams);
+
+	// Shortcut Portals back to Cavern & Pappy's 1910 Farmhouse
+	if (ACavePortal* BackToCavern = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), SancOrigin + FVector(0.0f, 3400.0f, 0.0f), FRotator(0.0f, 180.0f, 0.0f), SpawnParams))
+	{
+		BackToCavern->InitPortal(
+			TEXT("RETURN TO WHISPERING CAVERN"),
+			TEXT("Return to Whispering Hollow Cavern"),
+			FVector(0.0f, -37400.0f, -5880.0f),
+			TEXT("CAVERN"),
+			false);
+	}
+	if (ACavePortal* ShortcutHome = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), SancOrigin + FVector(-2650.0f, 2500.0f, 0.0f), FRotator(0.0f, 145.0f, 0.0f), SpawnParams))
+	{
+		ShortcutHome->InitPortal(
+			TEXT("ANCIENT TRAIL TO PAPPY'S FARMHOUSE"),
+			TEXT("Take Shortcut Home to 1910 Farmhouse"),
+			FVector(-26000.0f, -1450.0f, 120.0f),
+			TEXT("OVERWORLD"),
+			false);
+	}
+}
+
+void ASanPatinaWorldBuilder::SpawnVintageVWFleet()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	struct FVWSpawnDef
+	{
+		FString VehicleId;
+		FString DisplayName;
+		bool bIsBug;
+		bool bIsBaja;
+		bool bIsSamba;
+		bool bIsWesty;
+		FLinearColor BodyColor;
+		FLinearColor TopColor;
+		FVector Location;
+		float YawDeg;
+	};
+
+	const TArray<FVWSpawnDef> Fleet = {
+		// 1. '65 Split-Window VW Bus ("Turquoise Titan") at Homestead Drive
+		{ TEXT("vw_bus_65_kombi"), TEXT("'65 Split-Window VW Bus (\"Turquoise Titan\")"),
+		  false, false, false, false,
+		  FLinearColor(0.14f, 0.58f, 0.62f), FLinearColor(0.95f, 0.93f, 0.86f),
+		  FVector(-25400.0f, -900.0f, 30.0f), 15.0f },
+
+		// 2. '71 Super Beetle Convertible at Homestead Barn
+		{ TEXT("vw_bug_71_convertible"), TEXT("'71 Super Beetle Convertible"),
+		  true, false, false, false,
+		  FLinearColor(0.94f, 0.72f, 0.16f), FLinearColor(0.95f, 0.93f, 0.86f),
+		  FVector(-24200.0f, -2300.0f, 30.0f), 90.0f },
+
+		// 3. '67 Chrome-Bumper VW Bug ("Cherry Bomb") at Pappy's Shop
+		{ TEXT("vw_bug_67_chrome"), TEXT("'67 Chrome-Bumper VW Bug (\"Cherry Bomb\")"),
+		  true, false, false, false,
+		  FLinearColor(0.78f, 0.11f, 0.14f), FLinearColor(0.96f, 0.94f, 0.90f),
+		  FVector(-2800.0f, 2900.0f, 30.0f), -90.0f },
+
+		// 4. '74 Bay-Window Westy Camper at Old Town Maplewood
+		{ TEXT("vw_bus_74_westy"), TEXT("'74 Bay-Window Westy Camper"),
+		  false, false, false, true,
+		  FLinearColor(0.88f, 0.44f, 0.12f), FLinearColor(0.96f, 0.94f, 0.88f),
+		  FVector(1600.0f, -2000.0f, 30.0f), 180.0f },
+
+		// 5. '63 Sunroof Ragtop VW Bug at Bayside Swap Meet
+		{ TEXT("vw_bug_63_ragtop"), TEXT("'63 Sunroof Ragtop VW Bug"),
+		  true, false, false, false,
+		  FLinearColor(0.30f, 0.66f, 0.48f), FLinearColor(0.95f, 0.93f, 0.86f),
+		  FVector(27500.0f, 2200.0f, 30.0f), 0.0f },
+
+		// 6. '73 Sunburst Baja Bug at Bayside Beach
+		{ TEXT("vw_bug_73_baja"), TEXT("'73 Sunburst Baja Bug"),
+		  true, true, false, false,
+		  FLinearColor(0.96f, 0.56f, 0.10f), FLinearColor(0.18f, 0.19f, 0.22f),
+		  FVector(29000.0f, 3800.0f, 30.0f), -35.0f },
+
+		// 7. '62 23-Window Samba Microbus at Bayside Pier
+		{ TEXT("vw_bus_62_samba"), TEXT("'62 23-Window Samba Microbus"),
+		  false, false, true, false,
+		  FLinearColor(0.76f, 0.15f, 0.16f), FLinearColor(0.96f, 0.94f, 0.86f),
+		  FVector(30500.0f, 1200.0f, 30.0f), -10.0f },
+
+		// 8. '59 Single-Cab VW Transporter Pickup at Gilded Hills
+		{ TEXT("vw_bus_59_singlecab"), TEXT("'59 Single-Cab VW Transporter Pickup"),
+		  false, false, false, false,
+		  FLinearColor(0.24f, 0.46f, 0.64f), FLinearColor(0.94f, 0.92f, 0.84f),
+		  FVector(11500.0f, -11000.0f, 30.0f), 0.0f },
+
+		// 9. '69 Vintage Coastal VW Cruiser at Maplewood Diner
+		{ TEXT("vw_bug_69_cruiser"), TEXT("'69 Vintage Coastal VW Cruiser"),
+		  true, false, false, false,
+		  FLinearColor(0.20f, 0.64f, 0.84f), FLinearColor(0.96f, 0.95f, 0.90f),
+		  FVector(4200.0f, 2600.0f, 30.0f), -135.0f },
+
+		// 10. '55 Oval-Window Cave VW Bug inside Whispering Hollow Cavern
+		{ TEXT("vw_bug_55_cave"), TEXT("'55 Oval-Window Cave VW Bug"),
+		  true, false, false, false,
+		  FLinearColor(0.56f, 0.52f, 0.46f), FLinearColor(0.84f, 0.82f, 0.76f),
+		  FVector(-1400.0f, -31200.0f, -5970.0f), -70.0f }
+	};
+
+	for (const FVWSpawnDef& V : Fleet)
+	{
+		if (AVintageVWVehicle* VW = World->SpawnActor<AVintageVWVehicle>(AVintageVWVehicle::StaticClass(), V.Location, FRotator(0.0f, V.YawDeg, 0.0f), SpawnParams))
+		{
+			VW->InitVehicle(V.VehicleId, V.DisplayName, V.bIsBug, V.bIsBaja, V.bIsSamba, V.bIsWesty, V.BodyColor, V.TopColor);
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed)
+{
+	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.32f, 0.21f, 0.13f));
+	UMaterialInstanceDynamic* LeafMat = FGTAMeshHelper::CreateMaterial(this, CanopyColor);
+
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 34.0f * Scale, 360.0f * Scale, Location + FVector(0.0f, 0.0f, 180.0f * Scale), FRotator::ZeroRotator, TrunkMat, true);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 220.0f * Scale, FVector(1.15f, 1.1f, 0.88f), Seed, Location + FVector(0.0f, 0.0f, 440.0f * Scale), LeafMat);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 165.0f * Scale, FVector(1.0f, 1.0f, 0.82f), Seed + 7, Location + FVector(110.0f * Scale, -70.0f * Scale, 390.0f * Scale), LeafMat);
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, 155.0f * Scale, FVector(1.0f, 1.0f, 0.85f), Seed + 13, Location + FVector(-95.0f * Scale, 80.0f * Scale, 415.0f * Scale), LeafMat);
+}
+
+void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
+{
+	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.30f, 0.19f, 0.12f));
+	UMaterialInstanceDynamic* PineMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.11f, 0.29f, 0.14f));
+
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 26.0f * Scale, 280.0f * Scale, Location + FVector(0.0f, 0.0f, 140.0f * Scale), FRotator::ZeroRotator, TrunkMat, true);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 190.0f * Scale, 340.0f * Scale, Location + FVector(0.0f, 0.0f, 340.0f * Scale), FRotator::ZeroRotator, PineMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 150.0f * Scale, 310.0f * Scale, Location + FVector(0.0f, 0.0f, 520.0f * Scale), FRotator::ZeroRotator, PineMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 105.0f * Scale, 260.0f * Scale, Location + FVector(0.0f, 0.0f, 680.0f * Scale), FRotator::ZeroRotator, PineMat);
+}
+
+void ASanPatinaWorldBuilder::AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg)
+{
+	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.46f, 0.36f, 0.24f));
+	UMaterialInstanceDynamic* FrondMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.18f, 0.52f, 0.20f));
+
+	const float RadYaw = FMath::DegreesToRadians(LeanYawDeg);
+	const FVector LeanDir(FMath::Cos(RadYaw), FMath::Sin(RadYaw), 0.0f);
+	const FVector TopPos = Location + LeanDir * 85.0f + FVector(0.0f, 0.0f, HeightCm);
+
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 22.0f, HeightCm, Location + LeanDir * 42.0f + FVector(0.0f, 0.0f, HeightCm * 0.5f), FRotator(6.0f, LeanYawDeg, 0.0f), TrunkMat, true);
+
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float A = (static_cast<float>(i) / 6.0f) * 360.0f + LeanYawDeg;
+		const float ARad = FMath::DegreesToRadians(A);
+		const FVector FrondPos = TopPos + FVector(FMath::Cos(ARad) * 145.0f, FMath::Sin(ARad) * 145.0f, -20.0f);
+		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 52.0f, 12.0f), FrondPos, FRotator(-18.0f, A, 0.0f), FrondMat);
+	}
+}
+
+void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight)
+{
+	UMaterialInstanceDynamic* IronMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.15f, 0.17f, 0.19f));
+	UMaterialInstanceDynamic* BulbMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.88f, 0.58f), 2.8f);
+
+	const float Rad = FMath::DegreesToRadians(YawDeg);
+	const FVector ArmDir(FMath::Cos(Rad), FMath::Sin(Rad), 0.0f);
+
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 14.0f, 540.0f, Location + FVector(0.0f, 0.0f, 270.0f), FRotator::ZeroRotator, IronMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(120.0f, 12.0f, 12.0f), Location + ArmDir * 55.0f + FVector(0.0f, 0.0f, 535.0f), FRotator(0.0f, YawDeg, 0.0f), IronMat);
+	const FVector GlobePos = Location + ArmDir * 108.0f + FVector(0.0f, 0.0f, 515.0f);
+	FGTAMeshHelper::AddSphere(this, WorldRoot, 26.0f, GlobePos, FVector::OneVector, BulbMat);
+
+	if (bWithPointLight)
+	{
+		if (UPointLightComponent* LampLight = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("StreetLampLight"))))
+		{
+			LampLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.50f));
+			LampLight->SetIntensity(7500.0f);
+			LampLight->SetAttenuationRadius(1800.0f);
+			LampLight->SetRelativeLocation(GlobePos - FVector(0.0f, 0.0f, 35.0f));
+			LampLight->SetupAttachment(WorldRoot);
+			LampLight->RegisterComponent();
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::AddEstateDisplayTable(
+	const FVector& Location,
+	const FString& AntiqueId,
+	const FString& DisplayName,
+	int32 BaseValue,
+	int32 HeatStars,
+	const FString& PappyNote,
+	const FString& Shoutout)
+{
+	UMaterialInstanceDynamic* ClothMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.94f, 0.90f, 0.82f));
+	UMaterialInstanceDynamic* TrimMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.76f, 0.18f, 0.22f));
+
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(150.0f, 110.0f, 78.0f), Location + FVector(0.0f, 0.0f, 39.0f), FRotator::ZeroRotator, ClothMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(156.0f, 116.0f, 14.0f), Location + FVector(0.0f, 0.0f, 75.0f), FRotator::ZeroRotator, TrimMat);
+
+	if (UWorld* World = GetWorld())
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AAntiquePickup* Pickup = World->SpawnActor<AAntiquePickup>(AAntiquePickup::StaticClass(), Location + FVector(0.0f, 0.0f, 84.0f), FRotator::ZeroRotator, SpawnParams))
+		{
+			Pickup->InitAntique(AntiqueId, DisplayName, BaseValue, HeatStars, Shoutout, PappyNote);
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::AddSwapMeetTent(const FVector& Location, float YawDeg, const FLinearColor& CanopyColor, UMaterialInterface* PoleMat)
+{
+	UMaterialInstanceDynamic* CanopyMat = FGTAMeshHelper::CreateMaterial(this, CanopyColor);
+	UMaterialInstanceDynamic* TableMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.86f, 0.84f, 0.78f));
+
+	const float HalfW = 240.0f;
+	for (float DX : { -HalfW, HalfW })
+	{
+		for (float DY : { -HalfW, HalfW })
+		{
+			FGTAMeshHelper::AddCylinder(this, WorldRoot, 7.0f, 250.0f, Location + FVector(DX, DY, 125.0f), FRotator::ZeroRotator, PoleMat);
+		}
+	}
+	FGTAMeshHelper::AddCone(this, WorldRoot, 370.0f, 145.0f, Location + FVector(0.0f, 0.0f, 322.0f), FRotator(0.0f, 45.0f + YawDeg, 0.0f), CanopyMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 95.0f, 76.0f), Location + FVector(0.0f, 0.0f, 38.0f), FRotator(0.0f, YawDeg, 0.0f), TableMat, true);
+}
+
+void ASanPatinaWorldBuilder::AddCrystalCluster(const FVector& Location, const FLinearColor& GlowColor, float Scale, bool bAddLight)
+{
+	UMaterialInstanceDynamic* CrystalMat = FGTAMeshHelper::CreateMaterial(this, GlowColor, 2.6f);
+
+	FGTAMeshHelper::AddCone(this, WorldRoot, 32.0f * Scale, 190.0f * Scale, Location + FVector(0.0f, 0.0f, 95.0f * Scale), FRotator(8.0f, 0.0f, -10.0f), CrystalMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 26.0f * Scale, 145.0f * Scale, Location + FVector(38.0f * Scale, -26.0f * Scale, 70.0f * Scale), FRotator(-18.0f, 35.0f, 16.0f), CrystalMat);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 24.0f * Scale, 130.0f * Scale, Location + FVector(-34.0f * Scale, 30.0f * Scale, 65.0f * Scale), FRotator(14.0f, -40.0f, -20.0f), CrystalMat);
+
+	if (bAddLight)
+	{
+		if (UPointLightComponent* CrystalLight = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("CrystalLight"))))
+		{
+			CrystalLight->SetLightColor(GlowColor);
+			CrystalLight->SetIntensity(14500.0f * Scale);
+			CrystalLight->SetAttenuationRadius(2600.0f * Scale);
+			CrystalLight->SetRelativeLocation(Location + FVector(0.0f, 0.0f, 150.0f * Scale));
+			CrystalLight->SetupAttachment(WorldRoot);
+			CrystalLight->RegisterComponent();
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::AddTorchSconce(const FVector& Location, bool bAddLight)
+{
+	UMaterialInstanceDynamic* WoodMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.32f, 0.20f, 0.12f));
+	UMaterialInstanceDynamic* FlameMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.68f, 0.18f), 3.5f);
+
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 10.0f, 210.0f, Location + FVector(0.0f, 0.0f, 105.0f), FRotator::ZeroRotator, WoodMat, true);
+	FGTAMeshHelper::AddCone(this, WorldRoot, 22.0f, 56.0f, Location + FVector(0.0f, 0.0f, 236.0f), FRotator::ZeroRotator, FlameMat);
+
+	if (bAddLight)
+	{
+		if (UPointLightComponent* TorchLight = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("CavernTorchLight"))))
+		{
+			TorchLight->SetLightColor(FLinearColor(1.0f, 0.66f, 0.24f));
+			TorchLight->SetIntensity(11000.0f);
+			TorchLight->SetAttenuationRadius(2200.0f);
+			TorchLight->SetRelativeLocation(Location + FVector(0.0f, 0.0f, 260.0f));
+			TorchLight->SetupAttachment(WorldRoot);
+			TorchLight->RegisterComponent();
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::AddCedarLonghouse(const FVector& Location, float YawDeg)
+{
+	UMaterialInstanceDynamic* CedarMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.46f, 0.28f, 0.16f));
+	UMaterialInstanceDynamic* RoofMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.30f, 0.20f, 0.13f));
+	UMaterialInstanceDynamic* TealPaintMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.16f, 0.72f, 0.74f), 0.35f);
+	UMaterialInstanceDynamic* OchrePaintMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.88f, 0.56f, 0.16f), 0.25f);
+
+	const FRotator Rot(0.0f, YawDeg, 0.0f);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1350.0f, 760.0f, 360.0f), Location + FVector(0.0f, 0.0f, 180.0f), Rot, CedarMat, true);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1420.0f, 520.0f, 24.0f), Location + Rot.RotateVector(FVector(0.0f, -210.0f, 445.0f)), FRotator(0.0f, YawDeg, -24.0f), RoofMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1420.0f, 520.0f, 24.0f), Location + Rot.RotateVector(FVector(0.0f,  210.0f, 445.0f)), FRotator(0.0f, YawDeg,  24.0f), RoofMat);
+	// Painted Turquoise & Ochre Geometric Trim Bands
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1370.0f, 780.0f, 34.0f), Location + FVector(0.0f, 0.0f, 310.0f), Rot, TealPaintMat);
+	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(1370.0f, 780.0f, 24.0f), Location + FVector(0.0f, 0.0f, 270.0f), Rot, OchrePaintMat);
+	// Carved Totem Entry Post
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 26.0f, 460.0f, Location + Rot.RotateVector(FVector(740.0f, 0.0f, 230.0f)), FRotator::ZeroRotator, CedarMat, true);
+	FGTAMeshHelper::AddSphere(this, WorldRoot, 34.0f, Location + Rot.RotateVector(FVector(740.0f, 0.0f, 470.0f)), FVector::OneVector, TealPaintMat);
+}
