@@ -39,6 +39,7 @@ void ASanPatinaWorldBuilder::BeginPlay()
 	BuildDistrict3_GildedHills();
 	BuildDistrict4_BaysideBoardwalk();
 	BuildDistrict5_CavernAndSanctuary();
+	BuildLushMeadowGrassAndGroves();
 	SpawnVintageVWFleet();
 
 	ApplyZoneAtmosphere(TEXT("OVERWORLD"));
@@ -1296,46 +1297,340 @@ void ASanPatinaWorldBuilder::SpawnVintageVWFleet()
 	}
 }
 
+void ASanPatinaWorldBuilder::BuildLushMeadowGrassAndGroves()
+{
+	// Multi-tone lush meadow grass & wildflower palettes (warm Blue Ridge golden-hour sunlit greens!)
+	UMaterialInstanceDynamic* GrassDeepMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.16f, 0.38f, 0.14f));
+	UMaterialInstanceDynamic* GrassMidMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.26f, 0.50f, 0.18f));
+	UMaterialInstanceDynamic* GrassSunlitMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.42f, 0.58f, 0.20f));
+	UMaterialInstanceDynamic* CloverTurfMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.21f, 0.41f, 0.16f));
+	UMaterialInstanceDynamic* SunlitTurfMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.30f, 0.49f, 0.21f));
+
+	UMaterialInstanceDynamic* FlowerGoldMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.98f, 0.78f, 0.16f), 0.18f);
+	UMaterialInstanceDynamic* FlowerDaisyMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.98f, 0.97f, 0.92f), 0.12f);
+	UMaterialInstanceDynamic* FlowerLavenderMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.68f, 0.54f, 0.92f), 0.14f);
+
+	auto AddMeadowZone = [&](const FVector& Center, float HalfX, float HalfY, int32 Density, int32 Seed, bool bAddFlowers)
+	{
+		// Subtle multi-tone ground turf variation disc underneath the 3D grass blades (breaks up flat valley floor!)
+		FGTAMeshHelper::AddCylinder(this, WorldRoot, FMath::Max(HalfX, HalfY) * 0.92f, 2.2f,
+			Center + FVector(0.0f, 0.0f, 0.5f), FRotator::ZeroRotator, (Seed % 2 == 0) ? CloverTurfMat : SunlitTurfMat);
+
+		// 3 layered shades of curved 3D grass blades batched into just 3 fast draw calls!
+		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 5, 22.0f, 44.0f, Seed,       Center, GrassDeepMat);
+		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 4, 26.0f, 52.0f, Seed + 101, Center, GrassMidMat);
+		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, FMath::Max(8, Density / 2), 4, 18.0f, 38.0f, Seed + 203, Center, GrassSunlitMat);
+
+		if (bAddFlowers)
+		{
+			UMaterialInstanceDynamic* FMat = (Seed % 3 == 0) ? FlowerGoldMat : ((Seed % 3 == 1) ? FlowerDaisyMat : FlowerLavenderMat);
+			FGTAMeshHelper::AddWildflowerPatchMesh(this, WorldRoot, HalfX * 0.88f, HalfY * 0.88f, FMath::Max(10, Density / 2), 34.0f, 7.5f, Seed + 307, Center, FMat);
+		}
+	};
+
+	// =========================================================================
+	// 1. PAPPY'S 1910 BLUE RIDGE HOMESTEAD: LUSH PASTURES, WILDFLOWERS & PORCH SHRUBS
+	// =========================================================================
+	// Framing Pappy's farmhouse, driveway edges, barn pasture & cavern trail (keeping roads/driveway/buildings clear!)
+	AddMeadowZone(FVector(-28800.0f, -1350.0f, 0.0f),  900.0f,  550.0f, 28, 1001, true);  // NW front lawn beside farmhouse
+	AddMeadowZone(FVector(-26800.0f, -1100.0f, 0.0f),  700.0f,  360.0f, 24, 1002, true);  // Between farmhouse & Hollow Rd
+	AddMeadowZone(FVector(-23200.0f, -1300.0f, 0.0f),  850.0f,  480.0f, 26, 1003, true);  // East pasture beside driveway
+	AddMeadowZone(FVector(-21200.0f, -2600.0f, 0.0f), 1100.0f, 1100.0f, 32, 1004, true);  // Wide open meadow east of junk trailer
+	AddMeadowZone(FVector(-23800.0f, -5200.0f, 0.0f), 1400.0f,  950.0f, 34, 1005, true);  // South pasture behind barn
+	AddMeadowZone(FVector(-29600.0f, -3400.0f, 0.0f),  750.0f, 1100.0f, 26, 1006, false); // West woods beside garden
+	AddMeadowZone(FVector(-27400.0f, -6100.0f, 0.0f),  900.0f,  600.0f, 24, 1007, true);  // Woodland glade near cavern trail
+	AddMeadowZone(FVector(-26200.0f,  1550.0f, 0.0f), 2600.0f,  700.0f, 40, 1008, true);  // North meadow across Hollow Road!
+
+	// Cozy foundation shrubs flanking Pappy's 1910 farmhouse porch, mailbox & barn corners
+	const FLinearColor LaurelGreen(0.15f, 0.39f, 0.16f);
+	const FLinearColor BoxwoodGreen(0.20f, 0.45f, 0.18f);
+	const FLinearColor AzaleaRose(0.22f, 0.44f, 0.22f);
+	AddShrubCluster(FVector(-26220.0f, -1820.0f, 0.0f), 1.05f, BoxwoodGreen, 11);
+	AddShrubCluster(FVector(-26220.0f, -2980.0f, 0.0f), 1.05f, BoxwoodGreen, 12);
+	AddShrubCluster(FVector(-26060.0f, -2660.0f, 0.0f), 0.85f, LaurelGreen,  13);
+	AddShrubCluster(FVector(-24850.0f,  -880.0f, 0.0f), 0.78f, AzaleaRose,   14); // Beside roadside mailbox
+	AddShrubCluster(FVector(-25020.0f, -3850.0f, 0.0f), 1.15f, LaurelGreen,  15); // Barn corner
+	AddShrubCluster(FVector(-23380.0f, -3850.0f, 0.0f), 1.10f, LaurelGreen,  16);
+
+	// Extra Blue Ridge trees filling out the scenic countryside around the Homestead & Hollow Road!
+	const FLinearColor OakGreen(0.16f, 0.42f, 0.16f);
+	const FLinearColor DeepOak(0.13f, 0.36f, 0.15f);
+	const FLinearColor AutumnMaple(0.82f, 0.34f, 0.13f);
+	const FLinearColor GoldenHickory(0.84f, 0.62f, 0.16f);
+
+	AddDeciduousTree(FVector(-28400.0f,  -950.0f, 0.0f), 1.15f, OakGreen,      101);
+	AddDeciduousTree(FVector(-24500.0f,  1550.0f, 0.0f), 1.35f, AutumnMaple,   102);
+	AddDeciduousTree(FVector(-21800.0f,  1650.0f, 0.0f), 1.30f, GoldenHickory, 103);
+	AddDeciduousTree(FVector(-19600.0f, -1750.0f, 0.0f), 1.40f, OakGreen,      104);
+	AddDeciduousTree(FVector(-17400.0f,  1600.0f, 0.0f), 1.35f, DeepOak,       105);
+	AddDeciduousTree(FVector(-15200.0f, -1650.0f, 0.0f), 1.25f, GoldenHickory, 106);
+	AddDeciduousTree(FVector(-12800.0f,  1550.0f, 0.0f), 1.30f, AutumnMaple,   107);
+	AddDeciduousTree(FVector(-10800.0f, -1550.0f, 0.0f), 1.25f, OakGreen,      108);
+
+	AddPineTree(FVector(-29600.0f,  1950.0f, 0.0f), 1.45f);
+	AddPineTree(FVector(-27400.0f,  2350.0f, 0.0f), 1.35f);
+	AddPineTree(FVector(-20200.0f, -3800.0f, 0.0f), 1.40f);
+	AddPineTree(FVector(-18400.0f, -1950.0f, 0.0f), 1.30f);
+	AddPineTree(FVector(-16200.0f,  1900.0f, 0.0f), 1.45f);
+	AddPineTree(FVector(-13800.0f, -1850.0f, 0.0f), 1.35f);
+	AddPineTree(FVector(-11600.0f,  1950.0f, 0.0f), 1.30f);
+
+	// =========================================================================
+	// 2. HOLLOW ROAD & MAPLEWOOD BLVD SCENIC GRASSY VERGES & PARK LAWNS
+	// =========================================================================
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float RX = -20500.0f + i * 2100.0f;
+		AddMeadowZone(FVector(RX,  1250.0f, 0.0f), 920.0f, 440.0f, 22, 1100 + i * 2,     (i % 2 == 0));
+		AddMeadowZone(FVector(RX, -1250.0f, 0.0f), 920.0f, 440.0f, 22, 1101 + i * 2,     (i % 2 == 1));
+	}
+	// Scenic grass & shade trees along East Maplewood approach toward Gilded Hills & Bayside
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float EX = 10400.0f + i * 3100.0f;
+		AddMeadowZone(FVector(EX,  1350.0f, 0.0f), 1150.0f, 520.0f, 24, 1200 + i * 2, true);
+		AddMeadowZone(FVector(EX, -1350.0f, 0.0f), 1150.0f, 520.0f, 24, 1201 + i * 2, false);
+		AddDeciduousTree(FVector(EX + 400.0f, 1850.0f, 0.0f), 1.25f, (i % 2 == 0) ? OakGreen : GoldenHickory, 130 + i);
+		if (FMath::Abs(EX - 15000.0f) > 1400.0f)
+		{
+			AddDeciduousTree(FVector(EX - 350.0f, -1850.0f, 0.0f), 1.20f, (i % 2 == 0) ? AutumnMaple : DeepOak, 140 + i);
+		}
+	}
+
+	// Old Town Maplewood lush park greenery around Town Square & Pappy's Antiques
+	AddMeadowZone(FVector( 3800.0f,  4600.0f, 0.0f), 1000.0f, 750.0f, 26, 1301, true);
+	AddMeadowZone(FVector(-6600.0f,  3600.0f, 0.0f),  900.0f, 800.0f, 24, 1302, true);
+	AddMeadowZone(FVector(-4200.0f, -3200.0f, 0.0f), 1200.0f, 700.0f, 26, 1303, false);
+	AddDeciduousTree(FVector( 3600.0f,  4400.0f, 0.0f), 1.35f, OakGreen,      151);
+	AddDeciduousTree(FVector(-6400.0f,  4200.0f, 0.0f), 1.30f, AutumnMaple,   152);
+	AddDeciduousTree(FVector( -200.0f,  4800.0f, 0.0f), 1.25f, GoldenHickory, 153);
+	AddShrubCluster(FVector(  250.0f,  2150.0f, 0.0f), 1.10f, BoxwoodGreen,   21);
+	AddShrubCluster(FVector( 2950.0f,  2150.0f, 0.0f), 1.10f, BoxwoodGreen,   22);
+
+	// =========================================================================
+	// 3. GILDED HILLS MANICURED ESTATE LAWNS, SHRUB HEDGES & GRAND OAKS
+	// =========================================================================
+	AddMeadowZone(FVector(14200.0f, -15200.0f, 0.0f), 1400.0f, 1200.0f, 28, 1401, true);
+	AddMeadowZone(FVector(20200.0f, -15200.0f, 0.0f), 1400.0f, 1200.0f, 28, 1402, true);
+	AddMeadowZone(FVector(17200.0f, -12400.0f, 0.0f), 1500.0f,  850.0f, 26, 1403, false);
+	AddDeciduousTree(FVector(12200.0f, -13800.0f, 0.0f), 1.35f, OakGreen,      161);
+	AddDeciduousTree(FVector(22200.0f, -13800.0f, 0.0f), 1.40f, GoldenHickory, 162);
+	AddDeciduousTree(FVector(12200.0f, -18600.0f, 0.0f), 1.30f, AutumnMaple,   163);
+	AddDeciduousTree(FVector(22200.0f, -18600.0f, 0.0f), 1.35f, DeepOak,       164);
+	for (int32 h = 0; h < 6; ++h)
+	{
+		AddShrubCluster(FVector(13200.0f + h * 1600.0f, -11200.0f, 0.0f), 1.20f, BoxwoodGreen, 30 + h);
+	}
+
+	// =========================================================================
+	// 4. HIDDEN SANCTUARY OF THE WHISPERING VALLEY: LUSH HIGHLAND MEADOWS & WILDFLOWERS
+	// =========================================================================
+	const FVector SancOrigin(0.0f, -48000.0f, 0.0f);
+	AddMeadowZone(SancOrigin + FVector(-2200.0f,  1200.0f, 0.0f), 1100.0f, 950.0f, 30, 1501, true);
+	AddMeadowZone(SancOrigin + FVector( 2200.0f,  1200.0f, 0.0f), 1100.0f, 950.0f, 30, 1502, true);
+	AddMeadowZone(SancOrigin + FVector(-2400.0f, -1900.0f, 0.0f), 1100.0f, 900.0f, 28, 1503, true);
+	AddMeadowZone(SancOrigin + FVector( 2400.0f, -1900.0f, 0.0f), 1100.0f, 900.0f, 28, 1504, true);
+	AddShrubCluster(SancOrigin + FVector(-1400.0f, -200.0f, 0.0f), 1.15f, LaurelGreen, 41);
+	AddShrubCluster(SancOrigin + FVector( 1400.0f, -200.0f, 0.0f), 1.15f, LaurelGreen, 42);
+}
+
 void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed)
 {
-	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.32f, 0.21f, 0.13f));
-	UMaterialInstanceDynamic* LeafMat = FGTAMeshHelper::CreateMaterial(this, CanopyColor);
+	UMaterialInstanceDynamic* BarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.28f, 0.19f, 0.12f));
+	UMaterialInstanceDynamic* BarkDarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.20f, 0.13f, 0.08f));
 
-	FGTAMeshHelper::AddCylinder(this, WorldRoot, 34.0f * Scale, 360.0f * Scale, Location + FVector(0.0f, 0.0f, 180.0f * Scale), FRotator::ZeroRotator, TrunkMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 220.0f * Scale, FVector(1.15f, 1.1f, 0.88f), Seed, Location + FVector(0.0f, 0.0f, 440.0f * Scale), LeafMat);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 165.0f * Scale, FVector(1.0f, 1.0f, 0.82f), Seed + 7, Location + FVector(110.0f * Scale, -70.0f * Scale, 390.0f * Scale), LeafMat);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 155.0f * Scale, FVector(1.0f, 1.0f, 0.85f), Seed + 13, Location + FVector(-95.0f * Scale, 80.0f * Scale, 415.0f * Scale), LeafMat);
+	// 3-tone sunlit-to-shaded leafy canopy palette for genuine UE5 Lumen depth!
+	const FLinearColor DeepShadeColor(CanopyColor.R * 0.58f, CanopyColor.G * 0.62f, CanopyColor.B * 0.60f, 1.0f);
+	const FLinearColor SunlitTipColor = FMath::Lerp(CanopyColor, FLinearColor(0.95f, 0.88f, 0.38f, 1.0f), 0.28f);
+	UMaterialInstanceDynamic* LeafDeepMat = FGTAMeshHelper::CreateMaterial(this, DeepShadeColor);
+	UMaterialInstanceDynamic* LeafMidMat = FGTAMeshHelper::CreateMaterial(this, CanopyColor);
+	UMaterialInstanceDynamic* LeafSunMat = FGTAMeshHelper::CreateMaterial(this, SunlitTipColor);
+
+	FRandomStream Rng(Seed * 97 + 13);
+	const float LeanX = Rng.FRandRange(-24.0f, 24.0f) * Scale;
+	const float LeanY = Rng.FRandRange(-24.0f, 24.0f) * Scale;
+
+	// 1. Gnarled, root-flared, organically curving bark trunk (sculpted tube with bark ridge ripples!)
+	const TArray<FSculptRing> TrunkRings = {
+		{ FVector(0.0f,           0.0f,          -10.0f * Scale), 56.0f * Scale, 54.0f * Scale, 0.0f, 0.0f, 6.5f * Scale, 5.0f, 0.0f }, // Root buttress flare
+		{ FVector(LeanX * 0.12f,  LeanY * 0.12f,  45.0f * Scale), 38.0f * Scale, 36.0f * Scale, 0.0f, 0.0f, 3.2f * Scale, 5.0f, 0.8f },
+		{ FVector(LeanX * 0.35f,  LeanY * 0.35f, 130.0f * Scale), 31.0f * Scale, 30.0f * Scale, 0.0f, 0.0f, 2.2f * Scale, 6.0f, 1.7f },
+		{ FVector(LeanX * 0.68f,  LeanY * 0.68f, 220.0f * Scale), 27.0f * Scale, 26.0f * Scale, 0.0f, 0.0f, 2.0f * Scale, 5.0f, 2.5f },
+		{ FVector(LeanX,          LeanY,         300.0f * Scale), 23.0f * Scale, 22.0f * Scale, 0.0f, 0.0f, 1.5f * Scale, 5.0f, 3.2f }  // Main crown fork
+	};
+	FGTAMeshHelper::AddSculptedTube(this, WorldRoot, TrunkRings, 12, Location, BarkMat, true);
+	// Simple core collision cylinder tucked inside trunk so Pappy/VWs collide cleanly
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 28.0f * Scale, 280.0f * Scale, Location + FVector(LeanX * 0.4f, LeanY * 0.4f, 140.0f * Scale), FRotator::ZeroRotator, BarkDarkMat, true);
+
+	// 2. 5 diverging sculptural main limbs & secondary boughs reaching up into the foliage crown!
+	const FVector ForkPt(LeanX, LeanY, 275.0f * Scale);
+	TArray<FVector> DeepCenters;   TArray<float> DeepRadii;
+	TArray<FVector> MidCenters;    TArray<float> MidRadii;
+	TArray<FVector> SunCenters;    TArray<float> SunRadii;
+
+	// Central interior shade & sunlit crown cap
+	DeepCenters.Add(ForkPt + FVector(0.0f, 0.0f, 120.0f * Scale));
+	DeepRadii.Add(150.0f * Scale);
+	SunCenters.Add(ForkPt + FVector(Rng.FRandRange(-28.0f, 28.0f) * Scale, Rng.FRandRange(-28.0f, 28.0f) * Scale, 275.0f * Scale));
+	SunRadii.Add(125.0f * Scale);
+
+	const int32 NumLimbs = 5;
+	for (int32 b = 0; b < NumLimbs; ++b)
+	{
+		const float Ang = (static_cast<float>(b) / static_cast<float>(NumLimbs)) * TWO_PI + Rng.FRandRange(-0.26f, 0.26f);
+		const float Reach = Rng.FRandRange(155.0f, 225.0f) * Scale;
+		const float Rise = Rng.FRandRange(125.0f, 190.0f) * Scale;
+		const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0.0f);
+
+		const FVector MidLimb = ForkPt + Dir * (Reach * 0.52f) + FVector(0.0f, 0.0f, Rise * 0.58f);
+		const FVector TipLimb = ForkPt + Dir * Reach + FVector(0.0f, 0.0f, Rise);
+
+		const TArray<FSculptRing> LimbRings = {
+			{ ForkPt + FVector(0.0f, 0.0f, -15.0f * Scale), 16.0f * Scale, 15.0f * Scale, 0.0f, 0.0f, 1.0f * Scale, 4.0f, 0.0f },
+			{ MidLimb,                                      11.0f * Scale, 10.5f * Scale, 0.0f, 0.0f, 0.8f * Scale, 4.0f, 1.0f },
+			{ TipLimb,                                       5.5f * Scale,  5.0f * Scale, 0.0f, 0.0f, 0.4f * Scale, 4.0f, 2.0f }
+		};
+		FGTAMeshHelper::AddSculptedTube(this, WorldRoot, LimbRings, 8, Location, (b % 2 == 0) ? BarkMat : BarkDarkMat, true);
+
+		// Populate multi-layered ruffled leaf clusters along each branch!
+		DeepCenters.Add(MidLimb + FVector(0.0f, 0.0f, 18.0f * Scale));
+		DeepRadii.Add(Rng.FRandRange(95.0f, 125.0f) * Scale);
+
+		MidCenters.Add(TipLimb + FVector(0.0f, 0.0f, 15.0f * Scale));
+		MidRadii.Add(Rng.FRandRange(110.0f, 145.0f) * Scale);
+
+		// Secondary outer foliage cluster for rich wide oak/maple silhouette
+		const FVector Perp(-Dir.Y, Dir.X, 0.0f);
+		MidCenters.Add(TipLimb + Perp * (70.0f * Scale) + FVector(0.0f, 0.0f, 35.0f * Scale));
+		MidRadii.Add(Rng.FRandRange(88.0f, 118.0f) * Scale);
+
+		// Warm sunlit upper foliage tuft catching golden sunbeams
+		SunCenters.Add(TipLimb * 0.72f + ForkPt * 0.28f + FVector(0.0f, 0.0f, 115.0f * Scale));
+		SunRadii.Add(Rng.FRandRange(90.0f, 118.0f) * Scale);
+	}
+
+	// 3. Batch all 22 ruffled leaf clusters into 3 super-fast Lumen-lit foliage meshes!
+	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, DeepCenters, DeepRadii, Seed + 11, Location, LeafDeepMat);
+	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, MidCenters,  MidRadii,  Seed + 37, Location, LeafMidMat);
+	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, SunCenters,  SunRadii,  Seed + 73, Location, LeafSunMat);
 }
 
 void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
 {
-	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.30f, 0.19f, 0.12f));
-	UMaterialInstanceDynamic* PineMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.11f, 0.29f, 0.14f));
+	UMaterialInstanceDynamic* BarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.26f, 0.16f, 0.10f));
+	UMaterialInstanceDynamic* PineDeepMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.08f, 0.23f, 0.11f));
+	UMaterialInstanceDynamic* PineSunMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.34f, 0.15f));
 
-	FGTAMeshHelper::AddCylinder(this, WorldRoot, 26.0f * Scale, 280.0f * Scale, Location + FVector(0.0f, 0.0f, 140.0f * Scale), FRotator::ZeroRotator, TrunkMat, true);
-	FGTAMeshHelper::AddCone(this, WorldRoot, 190.0f * Scale, 340.0f * Scale, Location + FVector(0.0f, 0.0f, 340.0f * Scale), FRotator::ZeroRotator, PineMat);
-	FGTAMeshHelper::AddCone(this, WorldRoot, 150.0f * Scale, 310.0f * Scale, Location + FVector(0.0f, 0.0f, 520.0f * Scale), FRotator::ZeroRotator, PineMat);
-	FGTAMeshHelper::AddCone(this, WorldRoot, 105.0f * Scale, 260.0f * Scale, Location + FVector(0.0f, 0.0f, 680.0f * Scale), FRotator::ZeroRotator, PineMat);
+	const int32 Seed = FMath::Abs(FMath::RoundToInt(Location.X * 0.07f + Location.Y * 0.13f));
+
+	// Tapered rough-bark evergreen trunk with root flare
+	const TArray<FSculptRing> PineTrunk = {
+		{ FVector(0.0f, 0.0f, -10.0f * Scale), 40.0f * Scale, 38.0f * Scale, 0.0f, 0.0f, 4.0f * Scale, 5.0f, 0.0f },
+		{ FVector(0.0f, 0.0f,  55.0f * Scale), 28.0f * Scale, 27.0f * Scale, 0.0f, 0.0f, 2.2f * Scale, 6.0f, 1.0f },
+		{ FVector(0.0f, 0.0f, 220.0f * Scale), 21.0f * Scale, 20.0f * Scale, 0.0f, 0.0f, 1.6f * Scale, 5.0f, 2.0f },
+		{ FVector(0.0f, 0.0f, 520.0f * Scale), 11.0f * Scale, 11.0f * Scale, 0.0f, 0.0f, 0.8f * Scale, 4.0f, 3.0f },
+		{ FVector(0.0f, 0.0f, 840.0f * Scale),  2.5f * Scale,  2.5f * Scale, 0.0f, 0.0f, 0.0f,         3.0f, 0.0f }
+	};
+	FGTAMeshHelper::AddSculptedTube(this, WorldRoot, PineTrunk, 10, Location, BarkMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 24.0f * Scale, 260.0f * Scale, Location + FVector(0.0f, 0.0f, 130.0f * Scale), FRotator::ZeroRotator, BarkMat, true);
+
+	// 6 overlapping star-fluted, jagged, drooping evergreen bough tiers (replaces smooth traffic cones!)
+	struct FPineTierDef { float BaseZ; float BotR; float TopR; float H; int32 Boughs; float Droop; bool bSunlit; };
+	const TArray<FPineTierDef> Tiers = {
+		{ 185.0f, 215.0f, 58.0f, 210.0f, 9, 44.0f, false },
+		{ 310.0f, 185.0f, 48.0f, 195.0f, 9, 38.0f, true  },
+		{ 430.0f, 152.0f, 40.0f, 180.0f, 8, 32.0f, false },
+		{ 545.0f, 120.0f, 30.0f, 165.0f, 8, 26.0f, true  },
+		{ 650.0f,  86.0f, 18.0f, 145.0f, 7, 20.0f, false },
+		{ 745.0f,  52.0f,  4.0f, 135.0f, 6, 12.0f, true  }
+	};
+	for (int32 i = 0; i < Tiers.Num(); ++i)
+	{
+		const FPineTierDef& T = Tiers[i];
+		FGTAMeshHelper::AddPineBoughTier(
+			this, WorldRoot,
+			T.BotR * Scale, T.TopR * Scale, T.H * Scale,
+			T.Boughs, T.Droop * Scale, Seed + i * 19,
+			Location + FVector(0.0f, 0.0f, T.BaseZ * Scale),
+			T.bSunlit ? PineSunMat : PineDeepMat);
+	}
 }
 
 void ASanPatinaWorldBuilder::AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg)
 {
-	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.46f, 0.36f, 0.24f));
-	UMaterialInstanceDynamic* FrondMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.18f, 0.52f, 0.20f));
+	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.44f, 0.34f, 0.22f));
+	UMaterialInstanceDynamic* CoconutMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.32f, 0.20f, 0.10f));
+	UMaterialInstanceDynamic* FrondDeepMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.44f, 0.16f));
+	UMaterialInstanceDynamic* FrondSunMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.56f, 0.20f));
 
 	const float RadYaw = FMath::DegreesToRadians(LeanYawDeg);
 	const FVector LeanDir(FMath::Cos(RadYaw), FMath::Sin(RadYaw), 0.0f);
-	const FVector TopPos = Location + LeanDir * 85.0f + FVector(0.0f, 0.0f, HeightCm);
+	const float SweepDist = HeightCm * 0.15f;
 
-	FGTAMeshHelper::AddCylinder(this, WorldRoot, 22.0f, HeightCm, Location + LeanDir * 42.0f + FVector(0.0f, 0.0f, HeightCm * 0.5f), FRotator(6.0f, LeanYawDeg, 0.0f), TrunkMat, true);
+	// Gracefully curving 9-ring ringed coconut-palm trunk with flared base
+	TArray<FSculptRing> PalmRings;
+	constexpr int32 NumSegs = 9;
+	for (int32 i = 0; i <= NumSegs; ++i)
+	{
+		const float T = static_cast<float>(i) / static_cast<float>(NumSegs);
+		const float Curve = T * T;
+		const float BaseR = FMath::Lerp(28.0f, 14.5f, T) + ((i == 0) ? 10.0f : 0.0f) + ((i % 2 == 1) ? 1.8f : 0.0f);
+		const FVector RingPos = LeanDir * (Curve * SweepDist) + FVector(0.0f, 0.0f, T * HeightCm);
+		PalmRings.Add({ RingPos, BaseR, BaseR, 0.0f, 0.0f, 0.9f, 6.0f, static_cast<float>(i) });
+	}
+	FGTAMeshHelper::AddSculptedTube(this, WorldRoot, PalmRings, 10, Location, TrunkMat, true);
+	FGTAMeshHelper::AddCylinder(this, WorldRoot, 20.0f, 240.0f, Location + FVector(0.0f, 0.0f, 120.0f), FRotator::ZeroRotator, TrunkMat, true);
 
+	const FVector CrownPos = Location + LeanDir * SweepDist + FVector(0.0f, 0.0f, HeightCm);
+
+	// Cluster of 4 tropical coconuts tucked cleanly under the crown
+	for (int32 c = 0; c < 4; ++c)
+	{
+		const float CAng = (static_cast<float>(c) / 4.0f) * TWO_PI + RadYaw;
+		FGTAMeshHelper::AddSphere(this, WorldRoot, 14.5f, CrownPos + FVector(FMath::Cos(CAng) * 18.0f, FMath::Sin(CAng) * 18.0f, -16.0f), FVector(0.95f, 0.95f, 1.15f), CoconutMat);
+	}
+
+	// 12 real arched, drooping feathered palm fronds in 2 lush tiers (NO flat boards!)
 	for (int32 i = 0; i < 6; ++i)
 	{
-		const float A = (static_cast<float>(i) / 6.0f) * 360.0f + LeanYawDeg;
-		const float ARad = FMath::DegreesToRadians(A);
-		const FVector FrondPos = TopPos + FVector(FMath::Cos(ARad) * 145.0f, FMath::Sin(ARad) * 145.0f, -20.0f);
-		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(280.0f, 52.0f, 12.0f), FrondPos, FRotator(-18.0f, A, 0.0f), FrondMat);
+		const float LowerYaw = (static_cast<float>(i) / 6.0f) * 360.0f + LeanYawDeg;
+		FGTAMeshHelper::AddPalmFrond(this, WorldRoot, 310.0f, 82.0f, 75.0f, 155.0f, 10,
+			CrownPos + FVector(0.0f, 0.0f, -8.0f), FRotator(0.0f, LowerYaw, 0.0f), FrondDeepMat);
+
+		const float UpperYaw = LowerYaw + 30.0f;
+		FGTAMeshHelper::AddPalmFrond(this, WorldRoot, 265.0f, 72.0f, 125.0f, 95.0f, 9,
+			CrownPos + FVector(0.0f, 0.0f, 8.0f), FRotator(0.0f, UpperYaw, 0.0f), FrondSunMat);
 	}
+}
+
+void ASanPatinaWorldBuilder::AddShrubCluster(const FVector& Location, float Scale, const FLinearColor& FoliageColor, int32 Seed)
+{
+	const FLinearColor DeepCol(FoliageColor.R * 0.65f, FoliageColor.G * 0.68f, FoliageColor.B * 0.65f, 1.0f);
+	const FLinearColor SunCol = FMath::Lerp(FoliageColor, FLinearColor(0.88f, 0.84f, 0.36f, 1.0f), 0.22f);
+	UMaterialInstanceDynamic* BaseMat = FGTAMeshHelper::CreateMaterial(this, DeepCol);
+	UMaterialInstanceDynamic* TopMat = FGTAMeshHelper::CreateMaterial(this, SunCol);
+
+	FRandomStream Rng(Seed * 53 + 7);
+	TArray<FVector> BaseCenters; TArray<float> BaseRadii;
+	TArray<FVector> TopCenters;  TArray<float> TopRadii;
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float Ang = (static_cast<float>(i) / 4.0f) * TWO_PI + Rng.FRandRange(-0.4f, 0.4f);
+		const float Dist = Rng.FRandRange(22.0f, 52.0f) * Scale;
+		BaseCenters.Add(FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, Rng.FRandRange(28.0f, 44.0f) * Scale));
+		BaseRadii.Add(Rng.FRandRange(42.0f, 58.0f) * Scale);
+	}
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const float Ang = (static_cast<float>(i) / 3.0f) * TWO_PI + 0.6f;
+		const float Dist = Rng.FRandRange(10.0f, 32.0f) * Scale;
+		TopCenters.Add(FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, Rng.FRandRange(52.0f, 70.0f) * Scale));
+		TopRadii.Add(Rng.FRandRange(34.0f, 48.0f) * Scale);
+	}
+
+	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, BaseCenters, BaseRadii, Seed + 5,  Location, BaseMat);
+	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, TopCenters,  TopRadii,  Seed + 23, Location, TopMat);
 }
 
 void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight)

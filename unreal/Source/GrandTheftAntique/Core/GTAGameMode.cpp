@@ -1,4 +1,5 @@
 #include "Core/GTAGameMode.h"
+#include "Audio/GTAMusicRadioManager.h"
 #include "Core/GTAGameState.h"
 #include "Characters/PappyCharacter.h"
 #include "UI/GTAHud.h"
@@ -35,6 +36,14 @@ void AGTAGameMode::BeginPlay()
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		WorldBuilder = World->SpawnActor<ASanPatinaWorldBuilder>(ASanPatinaWorldBuilder::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	}
+
+	// Auto-spawn procedural 1960s Beatles-style Brit-Rock radio & vintage SFX manager
+	if (!AGTAMusicRadioManager::Get(World))
+	{
+		FActorSpawnParameters AudioParams;
+		AudioParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		MusicRadioManager = World->SpawnActor<AGTAMusicRadioManager>(AGTAMusicRadioManager::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, AudioParams);
 	}
 
 	// Place Pappy right outside his 1910 Farmhouse front porch overlooking the gravel drive & '65 VW Bus!

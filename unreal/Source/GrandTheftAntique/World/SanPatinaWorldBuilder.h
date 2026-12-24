@@ -42,12 +42,14 @@ private:
 	void BuildDistrict3_GildedHills();
 	void BuildDistrict4_BaysideBoardwalk();
 	void BuildDistrict5_CavernAndSanctuary();
+	void BuildLushMeadowGrassAndGroves();
 	void SpawnVintageVWFleet();
 
 	// Procedural foliage & architectural decoration helpers
 	void AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed);
 	void AddPineTree(const FVector& Location, float Scale);
 	void AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg);
+	void AddShrubCluster(const FVector& Location, float Scale, const FLinearColor& FoliageColor, int32 Seed);
 	void AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight = false);
 	void AddEstateDisplayTable(const FVector& Location, const FString& AntiqueId, const FString& DisplayName, int32 BaseValue, int32 HeatStars, const FString& PappyNote, const FString& Shoutout);
 	void AddSwapMeetTent(const FVector& Location, float YawDeg, const FLinearColor& CanopyColor, UMaterialInterface* PoleMat);
