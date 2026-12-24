@@ -1170,6 +1170,7 @@ void APappyCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	PlayerInputComponent->BindAction(TEXT("ChillTea"), IE_Pressed, this, &APappyCharacter::HandleChillTea);
 	PlayerInputComponent->BindAction(TEXT("ToggleMenu"), IE_Pressed, this, &APappyCharacter::HandleToggleMenu);
 	PlayerInputComponent->BindAction(TEXT("CycleCamera"), IE_Pressed, this, &APappyCharacter::HandleCycleCamera);
+	PlayerInputComponent->BindAction(TEXT("RadioNext"), IE_Pressed, this, &APappyCharacter::HandleRadioNext);
 	PlayerInputComponent->BindAction(TEXT("AcceptTitle"), IE_Pressed, this, &APappyCharacter::HandleAcceptTitle);
 }
 
@@ -1481,6 +1482,14 @@ void APappyCharacter::HandleToggleMenu()
 void APappyCharacter::HandleCycleCamera()
 {
 	CycleCameraMode();
+}
+
+void APappyCharacter::HandleRadioNext()
+{
+	if (AGTAGameState* GS = GetGTAGameState())
+	{
+		GS->CycleRadioStation();
+	}
 }
 
 void APappyCharacter::HandleAcceptTitle()

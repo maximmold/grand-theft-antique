@@ -1,6 +1,7 @@
 #include "Vehicles/VintageVWVehicle.h"
 
 #include "AI/HOAPatrolCart.h"
+#include "Audio/GTAMusicRadioManager.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Characters/PappyCharacter.h"
@@ -1595,6 +1596,11 @@ void AVintageVWVehicle::HandleHorn()
 	}
 	HornCooldown = 0.9f;
 	SuspVelZ += 36.0f;
+
+	if (AGTAMusicRadioManager* Audio = AGTAMusicRadioManager::Get(GetWorld()))
+	{
+		Audio->PlayVWHorn();
+	}
 
 	if (AGTAGameState* GS = GetGTAGameState())
 	{

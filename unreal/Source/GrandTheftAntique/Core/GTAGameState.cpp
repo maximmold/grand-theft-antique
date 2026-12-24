@@ -1,4 +1,5 @@
 #include "Core/GTAGameState.h"
+#include "Audio/GTAMusicRadioManager.h"
 
 AGTAGameState::AGTAGameState()
 {
@@ -66,6 +67,11 @@ void AGTAGameState::AddUnbankedAntique(const FString& AntiqueId, const FString& 
 	Item.bIsRestored = false;
 	Item.PappyNote = Note;
 	UnbankedLoot.Add(Item);
+
+	if (AGTAMusicRadioManager* Audio = AGTAMusicRadioManager::Get(GetWorld()))
+	{
+		Audio->PlayPickupChime();
+	}
 }
 
 int32 AGTAGameState::BankAllUnbankedLoot()
@@ -80,6 +86,10 @@ int32 AGTAGameState::BankAllUnbankedLoot()
 		ShopInventory.Add(Item);
 	}
 	UnbankedLoot.Empty();
+	if (AGTAMusicRadioManager* Audio = AGTAMusicRadioManager::Get(GetWorld()))
+	{
+		Audio->PlayPickupChime();
+	}
 	ShowToast(TEXT("HEIST HAUL BANKED!"),
 		FString::Printf(TEXT("Secured %d antique(s) in Pappy's Shop! Press [M] to Restore, Sell, or Curate."), Count));
 	return Count;
@@ -352,6 +362,10 @@ bool AGTAGameState::DecodeClue(const FString& ClueId)
 			{
 				bSanctuaryUnlocked = true;
 			}
+			if (AGTAMusicRadioManager* Audio = AGTAMusicRadioManager::Get(GetWorld()))
+			{
+				Audio->PlayClueChime();
+			}
 			ShowToast(FString::Printf(TEXT("DECODED (%d/4): %s"), Count, *Clue.Title), Clue.DecodedHint, 6.0f);
 			return true;
 		}
@@ -399,7 +413,7 @@ void AGTAGameState::ClaimElderBlessing()
 
 void AGTAGameState::CycleRadioStation()
 {
-	RadioStationIndex = (RadioStationIndex + 1) % 3;
+	RadioStationIndex = (RadioStationIndex + 1) % 4;
 	BroadcastShoutout(TEXT("VW Dash Radio"), GetCurrentRadioLabel());
 }
 
@@ -407,9 +421,10 @@ FString AGTAGameState::GetCurrentRadioLabel() const
 {
 	switch (RadioStationIndex)
 	{
-		case 0: return TEXT("FM 98.7 K-RUST Classic Air-Cooled Rock — \"No radiator, no problem!\"");
-		case 1: return TEXT("AM 1040 Estate Sale Talk — \"Line numbers 1-10 are ALREADY gone on Maplewood!\"");
-		default: return TEXT("FM 101.3 Blue Ridge Folk & Banjo — \"Easy cruising down Hollow Road...\"");
+		case 0: return TEXT("FM 64.5 MERSEYBEAT GOLD — 1964 Liverpool Brit-Rock (\"Yeah, yeah, yeah—air-cooled style!\")");
+		case 1: return TEXT("FM 67.0 PEPPER LANE PSYCH-POP — 1967 Abbey Road Brit-Rock (\"Penny Lane to Maplewood!\")");
+		case 2: return TEXT("FM 101.3 BLUE RIDGE MERSEY FOLK — 1965 Acoustic Folk-Rock (\"Easy cruising down Hollow Road...\")");
+		default: return TEXT("RADIO OFF — Quiet Blue Ridge Countryside (Press [Tab] to tune back in)");
 	}
 }
 

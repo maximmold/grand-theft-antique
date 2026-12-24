@@ -5,6 +5,7 @@
 #include "GTAGameMode.generated.h"
 
 class ASanPatinaWorldBuilder;
+class AGTAMusicRadioManager;
 
 UCLASS()
 class GRANDTHEFTANTIQUE_API AGTAGameMode : public AGameModeBase
@@ -21,4 +22,7 @@ protected:
 private:
 	UPROPERTY()
 	TObjectPtr<ASanPatinaWorldBuilder> WorldBuilder;
+
+	UPROPERTY()
+	TObjectPtr<AGTAMusicRadioManager> MusicRadioManager;
 };

@@ -176,6 +176,7 @@ private:
 	void HandleChillTea();
 	void HandleToggleMenu();
 	void HandleCycleCamera();
+	void HandleRadioNext();
 	void HandleAcceptTitle();
 
 	// Rig construction & runtime helpers
