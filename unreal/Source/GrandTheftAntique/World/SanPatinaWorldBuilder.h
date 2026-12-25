@@ -10,12 +10,14 @@ class APostProcessVolume;
 class ASkyAtmosphere;
 class ASkyLight;
 class AVolumetricCloud;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UPointLightComponent;
 class USceneComponent;
 
 /**
  * Procedural 5-District San Patina County Open World Builder with full UE5 Lumen,
- * SkyAtmosphere, VolumetricCloud, ExponentialHeightFog, and PostProcess lighting stack.
+ * SkyAtmosphere, VolumetricCloud, ExponentialHeightFog, PostProcess, and dynamic 24-hour Day/Night cycle.
  */
 UCLASS()
 class GRANDTHEFTANTIQUE_API ASanPatinaWorldBuilder : public AActor
@@ -27,6 +29,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "GTA|World")
 	void ApplyZoneAtmosphere(const FString& ZoneName);
+
+	UFUNCTION(BlueprintCallable, Category = "GTA|World")
+	void UpdateDayNightCycle(float TimeOfDayHours, float NightAlpha, const FString& ZoneName);
 
 	UFUNCTION(BlueprintCallable, Category = "GTA|World")
 	FString ResolveDistrictName(const FVector& WorldLoc, const FString& ZoneName) const;
@@ -61,7 +66,13 @@ private:
 	TObjectPtr<USceneComponent> WorldRoot;
 
 	UPROPERTY()
+	TObjectPtr<USceneComponent> NightSkyRoot;
+
+	UPROPERTY()
 	TObjectPtr<ADirectionalLight> SunLight;
+
+	UPROPERTY()
+	TObjectPtr<ADirectionalLight> MoonLight;
 
 	UPROPERTY()
 	TObjectPtr<ASkyLight> SkyLight;
@@ -77,4 +88,13 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<APostProcessVolume> PostProcessVolume;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UPointLightComponent>> NightPointLights;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> NightLampMaterials;
+
+	bool bNightSkyVisible = false;
+	float LastAppliedNightAlpha = -1.0f;
 };

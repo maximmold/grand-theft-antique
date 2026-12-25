@@ -1171,6 +1171,7 @@ void APappyCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	PlayerInputComponent->BindAction(TEXT("ToggleMenu"), IE_Pressed, this, &APappyCharacter::HandleToggleMenu);
 	PlayerInputComponent->BindAction(TEXT("CycleCamera"), IE_Pressed, this, &APappyCharacter::HandleCycleCamera);
 	PlayerInputComponent->BindAction(TEXT("RadioNext"), IE_Pressed, this, &APappyCharacter::HandleRadioNext);
+	PlayerInputComponent->BindAction(TEXT("SkipTime"), IE_Pressed, this, &APappyCharacter::HandleSkipTime);
 	PlayerInputComponent->BindAction(TEXT("AcceptTitle"), IE_Pressed, this, &APappyCharacter::HandleAcceptTitle);
 }
 
@@ -1489,6 +1490,14 @@ void APappyCharacter::HandleRadioNext()
 	if (AGTAGameState* GS = GetGTAGameState())
 	{
 		GS->CycleRadioStation();
+	}
+}
+
+void APappyCharacter::HandleSkipTime()
+{
+	if (AGTAGameState* GS = GetGTAGameState())
+	{
+		GS->SkipTimeOfDay(3.0f);
 	}
 }
 

@@ -131,6 +131,16 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "GTA|World")
 	FString CurrentDistrictName = TEXT("Pappy's 1910 Blue Ridge Homestead");
 
+	// Dynamic 24-Hour Day/Night Cycle (starts at bright 9:30 AM Blue Ridge morning; 8 real minutes = 1 full day)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GTA|Time")
+	float TimeOfDayHours = 9.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GTA|Time")
+	float DayLengthRealSeconds = 480.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "GTA|Time")
+	bool bTimeOfDayPaused = false;
+
 	// Radio & Notifications
 	UPROPERTY(BlueprintReadWrite, Category = "GTA|Radio")
 	int32 RadioStationIndex = 0;
@@ -169,7 +179,13 @@ public:
 	bool SellAllFarmStandProduce();
 	bool BrewChillTea();
 	bool DrinkChillTea();
-	void AdvanceNewDay();
+	void AdvanceNewDay(bool bResetToMorning = true);
+
+	void SkipTimeOfDay(float HoursToAdd = 3.0f);
+	FString GetFormattedTimeOfDay() const;
+	FString GetTimePeriodLabel() const;
+	float GetNightBlendAlpha() const;
+	bool IsNightTime() const;
 
 	bool UpgradeStat(int32 StatIndex);
 	void AddEtiquetteViolation(int32 StarsToAdd, const FString& Reason);
