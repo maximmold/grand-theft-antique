@@ -14,6 +14,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
 class USceneComponent;
+class UStaticMesh;
 
 /**
  * Procedural 5-District San Patina County Open World Builder with full UE5 Lumen,
@@ -94,6 +95,22 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> NightLampMaterials;
+
+	// Hard CDO references ensure UE5's Cooker always bundles Engine BasicShapes into standalone Shipping .exe builds
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedCubeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedSphereMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedCylinderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedConeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> CookedBasicShapeMaterial;
 
 	bool bNightSkyVisible = false;
 	float LastAppliedNightAlpha = -1.0f;

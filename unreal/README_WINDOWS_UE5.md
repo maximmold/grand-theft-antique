@@ -1,56 +1,160 @@
-# Grand Theft Antique — Unreal Engine 5 (Windows PC Edition)
+# Grand Theft Antique — Unreal Engine 5.9 (Windows Setup, Build, `.exe` Packaging & Hosting Guide)
 
-Welcome to **Grand Theft Antique**, an open-world, zero-violence vintage antique-hunting, homesteading, and air-cooled Volkswagen adventure built in **Unreal Engine 5 (C++ / Lumen / Volumetric Clouds / Sky Atmosphere)**!
+Welcome to **Grand Theft Antique**, a comedic, zero-violence open-world antique-hunting, homesteading, and vintage air-cooled Volkswagen adventure built in **Unreal Engine 5.9 (C++ / Lumen GI / Volumetric Clouds / Dynamic 24-Hour Day-Night Cycle / Procedural 1960s Brit-Rock Radio)**!
 
-Step into the well-worn leather boots of **Pappy** in scenic **San Patina County** (~1.2 km × 1.0 km): tend your 1910 Blue Ridge farmhouse and garden, cruise 10 drivable air-cooled Volkswagens, outsmart polite HOA golf cart patrols with glazed donuts and dad charm, restore rare mid-century collectibles for Pappy's Antiques & Museum, and decode four ancient cavern hieroglyphics to uncover the Hidden Sanctuary of the Whispering Valley.
+Step into the retro sneakers of **Pappy** in scenic **San Patina County** (~1.2 km × 1.0 km): tend your 1910 Blue Ridge farmhouse and garden, cruise **10 drivable air-cooled Volkswagens**, groove to 3 synthesized 1960s Liverpool Brit-Rock radio stations, outsmart polite HOA golf cart patrols with glazed donuts and dad charm, restore rare mid-century collectibles for Pappy's Antiques & Museum, and decode four ancient cavern hieroglyphics to uncover the **Hidden Sanctuary of the Whispering Valley**.
 
 ---
 
-## 1. Prerequisites (Windows 10 / 11 PC)
+## 1. Full Windows PC Prerequisites (Fresh Machine Setup)
 
-1. **Unreal Engine 5.4 or 5.5**
-   - Install via the [Epic Games Launcher](https://www.epicgames.com/store/en-US/download) → **Unreal Engine** → **Library** → `+` Engine Version (`5.4.x` or `5.5.x`).
-   - Make sure **Engine Source** is optional, but **Editor symbols for debugging** is helpful.
-2. **Visual Studio 2022 Community (Free)**
-   - Install via [Visual Studio Installer](https://visualstudio.microsoft.com/downloads/) with the following workload & components:
+Follow these steps once on any Windows 10/11 64-bit PC:
+
+1. **Install Git for Windows**
+   - Download and install from [git-scm.com/download/win](https://git-scm.com/download/win) (default options are fine).
+   - *(Optional, for publishing GitHub Releases from PowerShell)* Install GitHub CLI: `winget install GitHub.cli`
+2. **Install Visual Studio Community (2022 or 2026 — Free)**
+   - Download the [Visual Studio Installer](https://visualstudio.microsoft.com/downloads/) and install **Visual Studio Community**.
+   - Under **Workloads**, check:
      - **Game development with C++**
-     - **MSVC v143 - VS 2022 C++ x64/x86 build tools (Latest)**
-     - **Windows 10 SDK** or **Windows 11 SDK**
-     - **.NET Desktop Development** (for UnrealBuildTool)
-3. **Recommended Hardware**
-   - DirectX 12 GPU (Shader Model 6 / DX12) with 6+ GB VRAM for UE5 **Lumen Global Illumination**, **Virtual Shadow Maps**, and **Volumetric Clouds**.
+     - **.NET desktop development** *(required by UnrealBuildTool)*
+   - Under **Individual Components**, verify these are checked:
+     - **MSVC C++ x64/x86 build tools (Latest)** *(verified with MSVC 14.52 / VS 2026 Community and VS 2022 v143)*
+     - **Windows 11 SDK** *(e.g. `10.0.26100.0`)* or **Windows 10 SDK**
+     - **C++ profiling tools** & **NuGet package manager**
+3. **Install Unreal Engine 5.9**
+   - Install the [Epic Games Launcher](https://store.epicgames.com/en-US/download) → **Unreal Engine** → **Library** → click **`+`** next to *Engine Versions* → choose **5.9** and install.
+   - Note your install folder (commonly `C:\Program Files\Epic Games\UE_5.9` or `C:\Users\<YourName>\Epic Games\UE_5.9`).
+4. **Recommended Hardware & Drivers**
+   - Windows 10 (64-bit) or Windows 11
+   - DirectX 12 GPU (Shader Model 6, 6+ GB VRAM recommended — verified on NVIDIA RTX 4060 8 GB) with up-to-date GPU drivers
+   - 16+ GB RAM & ~35 GB free disk space (mostly for Unreal Engine 5.9 itself; this repo is <25 MB)
 
 ---
 
-## 2. How to Build & Run on Windows
+## 2. Clone, Compile & Run on Windows (PowerShell)
 
-1. **Clone or pull the repository** onto your Windows PC:
-   ```powershell
-   git clone https://github.com/maximmold/grand-theft-antique.git
-   cd grand-theft-antique\unreal
-   ```
-2. **Generate Visual Studio Project Files**:
-   - Right-click **`GrandTheftAntique.uproject`** in Windows Explorer → **Show more options** → **Generate Visual Studio project files**.
-   - *(Tip: If you don't see that option, open `GrandTheftAntique.uproject` directly with Unreal Engine 5 and click **Yes** when prompted to rebuild the `GrandTheftAntique` C++ module!)*
-3. **Compile in Visual Studio 2022** *(recommended for cleanest first build)*:
-   - Open the generated **`GrandTheftAntique.sln`** in Visual Studio 2022.
-   - Set Solution Configuration to **`Development Editor`** and Solution Platform to **`Win64`**.
-   - Press **`Ctrl + Shift + B`** (or right-click `GrandTheftAntique` → **Build**).
-4. **Launch & Play**:
-   - Press **`F5`** in Visual Studio (or double-click `GrandTheftAntique.uproject`) to open the Unreal Editor.
-   - The project opens cleanly on `/Engine/Maps/Entry` with `GTAGameMode` configured as the default GameMode.
-   - Click the green **Play (▶)** button (or press **`Alt + P`**) — `ASanPatinaWorldBuilder` automatically constructs the entire 5-district Lumen open world, places Pappy on his 1910 farmhouse porch, and spawns all 10 vintage Volkswagens!
-   - Press **`Enter`** or **`E`** on the title overlay to jump straight in!
+### First-Time Clone & Build
+Open **PowerShell** and run:
+
+```powershell
+# 1. Clone the repository (authenticate with GitHub when prompted for private repo access)
+git clone https://github.com/maximmold/grand-theft-antique.git
+cd grand-theft-antique\unreal
+
+# 2. Point to your UE 5.9 install folder (adjust path if installed under Program Files)
+$UE = "C:\Users\$env:USERNAME\Epic Games\UE_5.9"
+if (-not (Test-Path "$UE\Engine\Build\BatchFiles\Build.bat")) {
+    $UE = "C:\Program Files\Epic Games\UE_5.9"
+}
+
+# 3. Compile the C++ Editor module
+& "$UE\Engine\Build\BatchFiles\Build.bat" GrandTheftAntiqueEditor Win64 Development "$PWD\GrandTheftAntique.uproject" -waitmutex
+```
+
+Wait for `Result: Succeeded` (first build takes ~1–2 minutes; incremental rebuilds take ~5–20 seconds).
+
+### Launch & Play in Unreal Editor
+1. Double-click **`unreal\GrandTheftAntique.uproject`** (or launch it via Epic Games Launcher).
+2. Wait for initial shader compilation on first launch.
+3. Click the green **Play (▶)** button (or press **`Alt + P`**) — `ASanPatinaWorldBuilder` constructs the entire 5-district Lumen open world, spawns Pappy on his 1910 farmhouse porch, starts the 1960s Brit-Rock radio, and parks all 10 vintage Volkswagens!
+4. Press **`Enter`** or **`E`** on the title overlay to start playing.
 
 ---
 
-## 3. Full Controls Reference
+## 3. Pulling Updates & Rebuilding Later
+
+Whenever new updates are merged to `main`:
+
+1. **Close Unreal Editor completely first** (Windows locks the compiled `.dll` while Editor is open, and `DefaultEngine.ini` changes only load on restart).
+2. Run in **PowerShell**:
+
+```powershell
+cd C:\Users\$env:USERNAME\grand-theft-antique
+git checkout main
+git pull
+cd unreal
+$UE = "C:\Users\$env:USERNAME\Epic Games\UE_5.9"
+if (-not (Test-Path "$UE\Engine\Build\BatchFiles\Build.bat")) {
+    $UE = "C:\Program Files\Epic Games\UE_5.9"
+}
+& "$UE\Engine\Build\BatchFiles\Build.bat" GrandTheftAntiqueEditor Win64 Development "$PWD\GrandTheftAntique.uproject" -waitmutex
+```
+
+3. Reopen **`GrandTheftAntique.uproject`** and hit **Play**.
+
+---
+
+## 4. Packaging a Standalone Windows `.exe` (No Unreal Engine Needed to Play!)
+
+You can package *Grand Theft Antique* into a self-contained Windows `.exe` folder (and shareable `.zip`) that runs on **any** DirectX 12 Windows PC — players do **not** need Unreal Engine or Visual Studio installed!
+
+### Option A — One-Command PowerShell Packager (Recommended)
+Close Unreal Editor, open **PowerShell**, and run:
+
+```powershell
+cd C:\Users\$env:USERNAME\grand-theft-antique\unreal
+.\PackageWindowsExe.ps1
+```
+
+*(If UE 5.9 is installed in a custom path, run `.\PackageWindowsExe.ps1 -UEDir "D:\Epic Games\UE_5.9"`.)*
+
+This script (`unreal/PackageWindowsExe.ps1`):
+- Compiles the **Win64 Shipping** C++ binary (`GrandTheftAntique.exe`)
+- Cooks `/Engine/Maps/Entry` plus the pinned Engine BasicShapes meshes & material (`ASanPatinaWorldBuilder`) into a compressed `.pak`
+- Bundles the UE Prerequisites installer (`Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe`)
+- Outputs a ready-to-share zip archive at:
+  `unreal\Dist\GrandTheftAntique-Win64-Shipping.zip` *(typically ~250–600 MB zipped because the world & audio are 100% procedural C++!)*
+
+### Option B — Package from Inside Unreal Editor
+1. Open **`GrandTheftAntique.uproject`** in Unreal Editor.
+2. In the top toolbar, click **Platforms → Windows → Shipping** *(or Development)*.
+3. Click **Platforms → Windows → Package Project** and choose an output folder (e.g., `unreal\Dist\Win64_Shipping`).
+4. Zip the generated **`Windows`** folder to share it.
+
+### Running the Packaged `.exe` on Another Windows PC
+1. Unzip **`GrandTheftAntique-Win64-Shipping.zip`** into any folder (e.g., `C:\Games\GrandTheftAntique`).
+2. Double-click **`GrandTheftAntique.exe`**.
+   - **Windows SmartScreen prompt:** Because indie `.exe` builds aren't signed with a paid EV code-signing certificate, Windows may show *"Windows protected your PC"*. Click **More info → Run anyway**.
+   - **First-time VC++ / DirectX redistributables:** If a fresh PC asks for a missing runtime DLL, run `Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe` inside the unzipped folder once.
+
+---
+
+## 5. How to Host & Share the `.exe`
+
+Because a packaged Unreal Engine 5 game is a Windows native folder (`GrandTheftAntique.exe` + `.pak` + `Engine/` DLLs, ~250–600 MB zipped), here are the best ways to host it depending on who you want to share it with:
+
+| Hosting Option | Cost | Max File Size | Access Control | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. GitHub Releases** *(built right into this repo!)* | **Free** | **2 GB per file** | Private (repo collaborators) or Public | Easiest dev-to-tester workflow; upload directly from PowerShell via `gh release create` |
+| **2. itch.io** *(Private / Password-Protected Page)* | **Free** | **1 GB web** *(or 30+ GB via `butler` CLI)* | Unlisted link + optional password | **Best for family & friends** — gives a polished game page with cover art, screenshots, and a 1-click Download button (no GitHub account needed!) |
+| **3. Google Drive / OneDrive / Dropbox** | **Free** *(up to plan quota)* | 15 GB+ | Anyone-with-link or specific emails | Fastest zero-setup private link for sending a `.zip` to family |
+| **4. Cloudflare R2** *(Direct Static Download URL)* | **Free** *(10 GB storage, $0 egress!)* | 5 TB | Public direct URL or presigned links | Direct fast CDN download links on your own website with zero bandwidth bills |
+| **5. Cloud GPU Pixel Streaming** *(Play in Browser — No Download!)* | Paid per hour (~$0.50–$1.50/hr active) | N/A (runs on cloud GPU) | Shareable browser URL | Letting anyone play the full UE 5.9 Lumen build in **Chrome/Safari on Mac, iPad, or Chromebook** without downloading the `.exe` |
+
+> **Important Note on "Running a `.exe` Directly in a Browser":**
+> Web browsers cannot execute native Windows `.exe` / DirectX 12 binaries locally (Unreal Engine 5 does not export to HTML5/WebGL). You have two great browser options if you ever want zero-download web play:
+> 1. **Full UE 5.9 Lumen in Browser via Pixel Streaming:** Enable Unreal's built-in **Pixel Streaming** plugin and host the packaged `.exe` on a streaming provider like **Vagon Streams**, **Eagle 3D Streaming**, or **Arcware** (or self-host from a Windows RTX PC). Players open a URL and play live over WebRTC.
+> 2. **Lightweight Browser Edition via Godot 4:** The Godot 4 edition in the root of this repo can export directly to **HTML5 / WebAssembly** and be hosted free on **itch.io** or **GitHub Pages**!
+
+### Quick Example: Upload Your Packaged `.zip` to a GitHub Release in 1 Command
+After running `.\PackageWindowsExe.ps1`, run this in PowerShell (requires `gh auth login` once):
+
+```powershell
+gh release create v0.6.0-win64 ".\Dist\GrandTheftAntique-Win64-Shipping.zip" `
+    --title "Grand Theft Antique v0.6.0 (Windows 64-bit)" `
+    --notes "Standalone UE 5.9 Win64 Shipping build. Unzip and double-click GrandTheftAntique.exe!"
+```
+
+---
+
+## 6. Full Controls Reference
 
 | Input | Action |
 | :--- | :--- |
 | **`W` `A` `S` `D`** or **Arrow Keys** | Walk / Run as Pappy, or Steer & Drive Vintage VW |
 | **Mouse Move** | Smooth Free-Look Orbit Camera (on foot & in vehicle) |
-| **Mouse Scroll Wheel** | Zoom Camera In / Out smoothly |
+| **Mouse Scroll Wheel** | Zoom Camera In / Out smoothly (close-up inspection down to 115 cm) |
 | **`V`** | Cycle Camera Modes (Classic Chase, Close Scenic, Hood/Wide Cruise) |
 | **`E`** | Interact: Pick Up Antiques, Enter/Exit VW, Farm Crops, Do Chores, Decode Glyphs, Enter Portals |
 | **`Left Shift`** | Sprint (on foot) / Air-Cooled Turbo Boost (in VW) |
@@ -58,34 +162,39 @@ Step into the well-worn leather boots of **Pappy** in scenic **San Patina County
 | **`Q`** | Deploy Box of Glazed Donuts (distracts pursuing HOA Patrol Carts) |
 | **`R`** | Dad Charm Talkdown (cools 1 Polite Heat Star with folksy banter) |
 | **`T`** | Sip Pappy's Chill Tea (cools 2 Polite Heat Stars & clears Citation Pressure) |
-| **`H`** or **`Space`** | Friendly Air-Cooled VW Horn |
-| **`Tab`** | Cycle Vintage VW Dash Radio (K-RUST Rock, Estate Sale Talk, Blue Ridge Folk) |
+| **`H`** or **`Space`** | Synthesized Vintage VW Bosch `"MEEP-MEEP!"` Horn |
+| **`Tab`** | Cycle Procedural 1960s Beatles-Style Brit-Rock Radio (`FM 64.5 Merseybeat Gold`, `FM 67.0 Pepper Lane`, `FM 101.3 Blue Ridge Mersey Folk`, `Radio Off`) |
+| **`N`** | Skip Time of Day (+3 hours) — watch Dawn, Noon, Golden Sunset, Starry Night, Harvest Moon, Streetlamps & VW Headlights |
 | **`M`** | Open/Close Pappy's Shop, Farm Stand, Clue Journal & RPG Upgrade Menu |
 | **`1` – `9`** *(while `[M]` open)* | Quick-execute Shop Restore/Sell/Curate, Farm Stand, Chill Tea Brew & Stat Upgrades |
 | **`Enter`** or **`E`** *(on Title)* | Dismiss Title Screen and start playing |
 
 ---
 
-## 4. The 5 Districts of San Patina County
+## 7. Windows Troubleshooting
 
-1. **Pappy's 1910 Blue Ridge Homestead** *(West Foothills, centered near `X = -26000`)*
-   - Curving gravel driveway off Hollow Road, rural mailbox, white clapboard 2-story 1910 Virginia farmhouse with standing-seam metal roof, brick chimney, dormer, rocking chairs, and **Rest & Sweep** porch chore.
-   - Detached weathered Timber Barn & VW Workshop with **Tune VW** workbench, **Junk Trailer** to rummage daily, firewood chopping block, and a split-rail fenced **Produce & State-Licensed Medicinal Garden** (Heirloom Tomatoes, Sweet Corn, Giant Pumpkins, Blue Ridge Relief, Patina Kush, Mellow Maplewood CBD + Hand Well Pump).
-   - Boulder-framed **Whispering Hollow Cavern Entrance** nestled in the southern ridge!
-2. **Old Town Maplewood & Pappy's Antiques** *(Central-South, `X = -8000 .. +8000`)*
-   - Wide boulevards with curbs, sidewalks, crosswalks, vintage streetlamps, palms, and the **Maplewood Town Square Fountain**.
-   - **Pappy's Antiques & Curiosities** brick storefront (drop-off zone to bank roof-rack hauls), **Pay 'n' Patina** neon VW respray drive-through (instantly clears Polite Heat!), **Patina's Pancakes** chrome mid-century diner, and **The Starburst Theater** art-deco cinema.
-3. **Gilded Hills Estate Mansions** *(North-East, `X = +12000 .. +24000, Y = -22000 .. -8000`)*
-   - Two grand Mid-Century Estate Sale Mansions (**West Villa** & **Grand Hilltop Estate**) ringed by manicured lawns, begonia flowerbeds, HOA lawn violation zones, **10 rare collectible antiques** on draped tables, and **4 patrolling HOA Golf Carts**.
-4. **Bayside Coastal Swap Meet, Boardwalk & Lighthouse Pier** *(Far East Coast, `X = +26000 .. +42000`)*
-   - Golden sandy beach overlooking the open Pacific bay, peaked pop-up Swap Meet tents, a timber boardwalk pier stretching over the water, the towering red-and-white **San Patina Coastal Lighthouse** with an HDR spinning beacon, and the **Vintage Air-Cooled VW Club Car Show**.
-5. **Whispering Hollow Cavern & Hidden Sanctuary of the Whispering Valley** *(Subterranean Cavern & Sunlit Mountain Bowl)*
-   - **Whispering Hollow Cavern** (`Z = -6000`): Enclosed limestone caverns with dynamic teal fog lighting, turquoise crystal clusters, amber torches, underground river & planked footbridge, 4 ancient **Hieroglyph Monoliths**, 2 cavern relics, a dusty **'55 Oval-Window Cave VW Bug**, and the locked **Sun-Stone Archway**.
-   - **Hidden Sanctuary of the Whispering Valley**: Unlock all 4 hieroglyphics to enter a sunlit cliff-ringed valley featuring a cascading waterfall, crystal pool, three painted cedar longhouses, council hearth fire, **Elder Tala**, and shortcut portals back to the Cavern and Homestead.
+- **`Your local changes to ... would be overwritten by merge` on `git pull`:**
+  Run `git restore .` (or `git stash`) before `git pull`.
+- **`.dll` locked during `Build.bat`:**
+  Close Unreal Editor completely before running `Build.bat` or `PackageWindowsExe.ps1`.
+- **`Generate Visual Studio project files` fails with `Unexpected ProjectFileFormat 'Default'`:**
+  Skip right-click project generation and compile directly using `Build.bat` (Section 2 above) — it works cleanly with Visual Studio 2022 and 2026 on UE 5.9.
+- **GPU / D3D12 Stability:**
+  `unreal/Config/DefaultEngine.ini` is pre-tuned for smooth NVIDIA/AMD DX12 stability with UE 5.9 Lumen (`r.Shadow.Virtual.Enable=0` Cascaded Shadow Maps, `r.RDG.AsyncCompute=0`, `r.Lumen.ScreenProbeGather.RadianceCache=0`). If a very old GPU lacks DX12 SM6 support, launch `GrandTheftAntique.exe -dx11`.
 
 ---
 
-## 5. All 10 Drivable Vintage Air-Cooled Volkswagens
+## 8. The 5 Districts of San Patina County
+
+1. **Pappy's 1910 Blue Ridge Homestead** *(West Foothills, centered near `X = -26000`)* — White clapboard 2-story farmhouse with standing-seam metal roof, porch rocking chairs, **Rest & Sweep** chore, Timber Barn & VW Workshop, Junk Trailer, firewood chopping block, fenced **Produce & State-Licensed Medicinal Garden**, and boulder-framed **Whispering Hollow Cavern** entrance.
+2. **Old Town Maplewood & Pappy's Antiques** *(Central-South, `X = -8000 .. +8000`)* — Vintage boulevards with auto-lit night streetlamps, Town Square Fountain, **Pappy's Antiques & Curiosities**, **Pay 'n' Patina** neon VW respray bay, **Patina's Pancakes** chrome diner, and **The Starburst Theater**.
+3. **Gilded Hills Estate Mansions** *(North-East, `X = +12000 .. +24000`)* — Two Mid-Century Estate Sale Mansions, 10 rare antiques on draped tables, and 4 patrolling HOA Golf Carts.
+4. **Bayside Coastal Swap Meet, Boardwalk & Lighthouse Pier** *(Far East Coast, `X = +26000 .. +42000`)* — Sandy beach, pop-up swap meet tents, timber pier, **San Patina Coastal Lighthouse**, and Vintage VW Car Show.
+5. **Whispering Hollow Cavern & Hidden Sanctuary of the Whispering Valley** — Underground teal-lit crystal cavern (`Z = -6000`) with 4 ancient **Hieroglyph Monoliths**, forgotten **'55 Oval-Window Cave VW Bug**, and the locked Sun-Stone Archway leading into the sunlit mountain **Sanctuary** with **Elder Tala**.
+
+---
+
+## 9. All 10 Drivable Vintage Air-Cooled Volkswagens
 
 | # | Vehicle | Location |
 | :-: | :--- | :--- |
@@ -102,19 +211,9 @@ Step into the well-worn leather boots of **Pappy** in scenic **San Patina County
 
 ---
 
-## 6. Upgrading to AAA Sculpted Meshes (Fab / Quixel Megascans / Mixamo)
+## 10. Upgrading to External 3D Meshes (Blender / Meshy / Fab / MetaHuman / Mixamo)
 
-Everything runs out of the box with zero external asset downloads using procedural UE5 meshes and HDR Lumen materials (`FGTAMeshHelper`). Whenever you want to swap in photorealistic **Fab**, **Quixel Megascans**, or **Mixamo** assets, the C++ classes include drop-in mesh hooks:
-
-### Custom Character Mesh for Pappy (`APappyCharacter::CustomPappyMesh`)
-1. Download a rigged character FBX from **Mixamo** or **Fab** and import it into `Content/Characters/Pappy/` as a `USkeletalMesh`.
-2. Create a Blueprint subclass of `APappyCharacter` (e.g., `BP_PappyCharacter`) or edit the default class in `GTAGameMode`.
-3. In the Details panel, assign your imported `USkeletalMesh` to **`CustomPappyMesh`** (and optionally attach an Animation Blueprint). When populated, `APappyCharacter` automatically hides the procedural Pappy rig and displays your sculpted Skeletal Mesh!
-
-### Custom Vintage VW Mesh (`AVintageVWVehicle::CustomVehicleMesh`)
-1. Import a high-detail vintage VW Beetle, Split-Window Bus, or Samba `UStaticMesh` from **Fab** into `Content/Vehicles/`.
-2. Select any spawned `AVintageVWVehicle` (or create a Blueprint subclass per model) and assign your `UStaticMesh` to **`CustomVehicleMesh`**.
-3. The procedural body automatically steps aside while preserving the driving physics, roof-rack antique mounting, headlights, horn, radio, and Pay 'n' Patina respray support.
-
-### Environment Upgrades (Quixel Megascans & Foliage)
-- Open the **Fab** plugin inside UE5 (`Window → Fab`) to drag-and-drop **Nanite** Blue Ridge limestone cliffs, weathered clapboard textures, Megascans oak/maple trees, and ocean water shaders right onto the world!
+The C++ classes include drop-in mesh override hooks so you can swap in external `.fbx` / `.glb` models without touching gameplay code:
+- **Pappy (`APappyCharacter::CustomPappyMesh`):** Import a rigged `USkeletalMesh` into `unreal/Content/Characters/Pappy/` and assign it to `CustomPappyMesh` — automatically hides the procedural Pappy rig while keeping movement, animations, camera, and lantern intact.
+- **Vintage VWs (`AVintageVWVehicle::CustomVehicleMesh`):** Import a `UStaticMesh` into `unreal/Content/Vehicles/` and assign it to `CustomVehicleMesh` — keeps driving physics, roof-rack cargo, headlights, horn, radio, and Pay 'n' Patina respray intact.
+- **Environment (`Window → Fab`):** Drag-and-drop Quixel Megascans foliage, rocks, and architectural props right into the map.
