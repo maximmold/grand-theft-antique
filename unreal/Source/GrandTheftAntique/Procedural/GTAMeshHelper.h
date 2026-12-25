@@ -216,6 +216,14 @@ public:
 		const FVector& RelLocation,
 		UMaterialInterface* Material);
 
+	/** Batches sky star octahedrons into a single shadow-free ProceduralMeshComponent draw call. */
+	static UProceduralMeshComponent* AddStarfieldMesh(
+		AActor* Owner, USceneComponent* Parent,
+		const TArray<FVector>& StarPositions,
+		const TArray<float>& StarRadii,
+		UMaterialInterface* Material,
+		const FName& Name = NAME_None);
+
 	/** Builds a complete stylized antique prop on Parent (used for world pickups, carrying, and VW roof racks). */
 	static void BuildAntiqueVisual(AActor* Owner, USceneComponent* Parent, const FString& AntiqueId, float UniformScale = 1.0f);
 };

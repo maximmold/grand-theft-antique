@@ -168,6 +168,7 @@ private:
 	float EngineTime = 0.0f;
 	float RoofWearCooldown = 0.0f;
 	float HornCooldown = 0.0f;
+	float LastHeadlightNightFactor = -1.0f;
 	int32 ResprayPaletteIndex = 0;
 
 	// Camera state

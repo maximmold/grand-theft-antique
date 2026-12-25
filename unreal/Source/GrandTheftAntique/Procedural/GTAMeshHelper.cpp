@@ -563,6 +563,7 @@ UProceduralMeshComponent* FGTAMeshHelper::AddSculptedTube(
 	{
 		PMC->SetMaterial(0, Material);
 	}
+	PMC->bAffectDistanceFieldLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1066,6 +1067,7 @@ UProceduralMeshComponent* FGTAMeshHelper::AddBatchedFoliageCanopy(
 	{
 		PMC->SetMaterial(0, Material);
 	}
+	PMC->bAffectDistanceFieldLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1153,6 +1155,7 @@ UProceduralMeshComponent* FGTAMeshHelper::AddPineBoughTier(
 	{
 		PMC->SetMaterial(0, Material);
 	}
+	PMC->bAffectDistanceFieldLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1257,6 +1260,8 @@ UProceduralMeshComponent* FGTAMeshHelper::AddPalmFrond(
 	{
 		PMC->SetMaterial(0, Material);
 	}
+	PMC->SetCastShadow(false);
+	PMC->bAffectDistanceFieldLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1344,6 +1349,8 @@ UProceduralMeshComponent* FGTAMeshHelper::AddGrassPatchMesh(
 		PMC->SetMaterial(0, Material);
 	}
 	PMC->SetCastShadow(false); // Avoid noisy tiny blade shadow acne; keeps meadow silky & fast!
+	PMC->bAffectDistanceFieldLighting = false;
+	PMC->bAffectDynamicIndirectLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1414,6 +1421,8 @@ UProceduralMeshComponent* FGTAMeshHelper::AddWildflowerPatchMesh(
 		PMC->SetMaterial(0, Material);
 	}
 	PMC->SetCastShadow(false);
+	PMC->bAffectDistanceFieldLighting = false;
+	PMC->bAffectDynamicIndirectLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
@@ -1487,6 +1496,75 @@ UProceduralMeshComponent* FGTAMeshHelper::AddRollingHillRing(
 	{
 		PMC->SetMaterial(0, Material);
 	}
+	PMC->SetCastShadow(false);
+	PMC->bAffectDistanceFieldLighting = false;
+	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PMC->RegisterComponent();
+	return PMC;
+}
+
+UProceduralMeshComponent* FGTAMeshHelper::AddStarfieldMesh(
+	AActor* Owner, USceneComponent* Parent,
+	const TArray<FVector>& StarPositions,
+	const TArray<float>& StarRadii,
+	UMaterialInterface* Material,
+	const FName& Name)
+{
+	if (!Owner || !Parent || StarPositions.Num() == 0 || StarPositions.Num() != StarRadii.Num())
+	{
+		return nullptr;
+	}
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UProceduralMeshComponent::StaticClass(), TEXT("Starfield")) : Name;
+	UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(Owner, CompName);
+	PMC->SetRelativeLocation(FVector::ZeroVector);
+	PMC->SetupAttachment(Parent);
+
+	TArray<FVector> Verts;
+	TArray<FVector2D> UVs;
+	TArray<int32> Tris;
+	Verts.Reserve(StarPositions.Num() * 6);
+	UVs.Reserve(StarPositions.Num() * 6);
+	Tris.Reserve(StarPositions.Num() * 24);
+
+	for (int32 i = 0; i < StarPositions.Num(); ++i)
+	{
+		const FVector C = StarPositions[i];
+		const float R = StarRadii[i];
+		const int32 B = Verts.Num();
+		Verts.Add(C + FVector(0.0f, 0.0f,  R)); UVs.Add(FVector2D(0.5f, 1.0f)); // 0: +Z
+		Verts.Add(C + FVector(0.0f, 0.0f, -R)); UVs.Add(FVector2D(0.5f, 0.0f)); // 1: -Z
+		Verts.Add(C + FVector( R,   0.0f, 0.0f)); UVs.Add(FVector2D(1.0f, 0.5f)); // 2: +X
+		Verts.Add(C + FVector(-R,   0.0f, 0.0f)); UVs.Add(FVector2D(0.0f, 0.5f)); // 3: -X
+		Verts.Add(C + FVector(0.0f,  R,   0.0f)); UVs.Add(FVector2D(0.5f, 0.5f)); // 4: +Y
+		Verts.Add(C + FVector(0.0f, -R,   0.0f)); UVs.Add(FVector2D(0.5f, 0.5f)); // 5: -Y
+
+		// 8 outward octahedron faces per star (clean downward-facing facets visible from ground!)
+		auto PushFace = [&](int32 I0, int32 I1, int32 I2)
+		{
+			const FVector Mid = (Verts[I0] + Verts[I1] + Verts[I2]) / 3.0f;
+			PushOutwardTri(Tris, Verts, I0, I1, I2, (Mid - C).GetSafeNormal());
+		};
+		PushFace(B + 0, B + 2, B + 4);
+		PushFace(B + 0, B + 4, B + 3);
+		PushFace(B + 0, B + 3, B + 5);
+		PushFace(B + 0, B + 5, B + 2);
+		PushFace(B + 1, B + 4, B + 2);
+		PushFace(B + 1, B + 3, B + 4);
+		PushFace(B + 1, B + 5, B + 3);
+		PushFace(B + 1, B + 2, B + 5);
+	}
+
+	TArray<FVector> Normals;
+	ComputeSmoothNormals(Verts, Tris, Normals);
+	PMC->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UVs, {}, {}, false);
+	if (Material)
+	{
+		PMC->SetMaterial(0, Material);
+	}
+	PMC->SetCastShadow(false);
+	PMC->bAffectDistanceFieldLighting = false;
+	PMC->bAffectDynamicIndirectLighting = false;
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
