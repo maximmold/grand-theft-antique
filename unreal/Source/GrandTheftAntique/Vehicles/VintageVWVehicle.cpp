@@ -18,6 +18,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Procedural/GTACustomAssetResolver.h"
 #include "Procedural/GTAMeshHelper.h"
 #include "UI/GTAHud.h"
 #include "World/GTAInteractables.h"
@@ -268,12 +269,43 @@ void AVintageVWVehicle::BuildVisuals()
 	BrakeLightMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.65f, 0.04f, 0.03f), 0.25f);
 	HeadlightLensMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.94f, 0.72f), 1.8f);
 
-	// Optional Custom StaticMesh override
-	if (CustomVehicleMesh)
+	// Auto-discover Hyper3D Rodin / Meshy / Fab custom VW mesh from Content/CustomAssets/Vehicles/ if not explicitly set
+	if (!CustomVehicleMesh)
+	{
+		CustomVehicleMesh = FGTACustomAssetResolver::FindVehicleMesh(VehicleId, bIsBug, bIsBaja, bIsSamba, bIsWesty);
+	}
+
+	const bool bUsingCustomMesh = (CustomVehicleMesh != nullptr);
+	if (bUsingCustomMesh)
 	{
 		CustomMeshComp->SetStaticMesh(CustomVehicleMesh);
 		CustomMeshComp->SetVisibility(true);
 		BodyMeshRoot->SetVisibility(false, true);
+
+		// Auto-orient, auto-scale to real VW length (408cm Beetle / 435cm Bus), center X/Y & ground bottom of tires at Z=0!
+		const FBox LocalBox = CustomVehicleMesh->GetBoundingBox();
+		const FVector Size = LocalBox.GetSize();
+		const FVector Center = LocalBox.GetCenter();
+		const bool bExportedSideways = (Size.Y > Size.X * 1.15);
+		const float AutoYawDeg = (bExportedSideways ? -90.0f : 0.0f) + CustomMeshYawOffsetDeg;
+		const float RawLength = FMath::Max(1.0f, static_cast<float>(FMath::Max(Size.X, Size.Y)));
+		const float TargetLengthCm = bIsBaja ? 418.0f : (bIsBug ? 408.0f : 435.0f);
+		const float UniformScale = FMath::Clamp(TargetLengthCm / RawLength, 0.02f, 500.0f);
+
+		const FRotator MeshRot(0.0f, AutoYawDeg, 0.0f);
+		const FVector AnchorLocal(Center.X, Center.Y, LocalBox.Min.Z);
+		const FVector GroundedRelLoc = -MeshRot.RotateVector(AnchorLocal) * UniformScale;
+
+		CustomMeshComp->SetRelativeRotation(MeshRot);
+		CustomMeshComp->SetRelativeScale3D(FVector(UniformScale));
+		CustomMeshComp->SetRelativeLocation(GroundedRelLoc);
+
+		// Auto-position RoofCargoRoot cleanly onto the top of the imported car's roof!
+		const float ImportedRoofZ = FMath::Clamp(static_cast<float>(Size.Z) * UniformScale + 2.0f, 120.0f, 235.0f);
+		RoofCargoRoot->SetRelativeLocation(FVector(bIsBug ? -18.0f : -16.0f, 0.0f, ImportedRoofZ));
+
+		UE_LOG(LogTemp, Display, TEXT("[GTA Custom Assets] VW '%s' upgraded to CustomMesh '%s' (Scale=%.3f, AutoYaw=%.0f)"),
+			*DisplayName, *CustomVehicleMesh->GetName(), UniformScale, AutoYawDeg);
 	}
 	else
 	{
@@ -289,18 +321,24 @@ void AVintageVWVehicle::BuildVisuals()
 		}
 	}
 
-	// Build 4 multi-piece torus whitewall wheels
-	BuildWheelMesh(SpinPivotFL, false);
-	BuildWheelMesh(SpinPivotFR, true);
-	BuildWheelMesh(SpinPivotRL, false);
-	BuildWheelMesh(SpinPivotRR, true);
+	// Build 4 multi-piece torus whitewall wheels (skipped when a complete imported Rodin/Meshy/Fab car mesh provides its own wheels)
+	if (!bUsingCustomMesh || !bHideProceduralWheelsWhenCustomMesh)
+	{
+		BuildWheelMesh(SpinPivotFL, false);
+		BuildWheelMesh(SpinPivotFR, true);
+		BuildWheelMesh(SpinPivotRL, false);
+		BuildWheelMesh(SpinPivotRR, true);
+	}
 
 	// Build seated Pappy visible inside the cabin when driving
-	const FVector SeatOffset = bIsBug
-		? FVector(-14.0f, -26.0f, bIsBaja ? 80.0f : 70.0f)
-		: FVector(120.0f, -38.0f, 94.0f);
-	BuildSeatedPappyVisual(SeatOffset);
-	DriverVisualPivot->SetVisibility(bIsPlayerDriving, true);
+	if (!bUsingCustomMesh || bShowSeatedPappyWithCustomMesh)
+	{
+		const FVector SeatOffset = bIsBug
+			? FVector(-14.0f, -26.0f, bIsBaja ? 80.0f : 70.0f)
+			: FVector(120.0f, -38.0f, 94.0f);
+		BuildSeatedPappyVisual(SeatOffset);
+	}
+	DriverVisualPivot->SetVisibility(bIsPlayerDriving && (!bUsingCustomMesh || bShowSeatedPappyWithCustomMesh), true);
 }
 
 void AVintageVWVehicle::BuildBeetleBody()
@@ -1458,7 +1496,7 @@ void AVintageVWVehicle::EnterDriverSeat(APappyCharacter* Pappy)
 	TimeSinceMouseLook = 0.0f;
 	LastHeadlightNightFactor = -1.0f;
 
-	DriverVisualPivot->SetVisibility(true, true);
+	DriverVisualPivot->SetVisibility(!CustomVehicleMesh || bShowSeatedPappyWithCustomMesh, true);
 	HeadlightLeft->SetVisibility(true);
 	HeadlightRight->SetVisibility(true);
 	SyncRoofRackCargo();

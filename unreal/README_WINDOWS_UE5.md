@@ -211,9 +211,12 @@ gh release create v0.6.0-win64 ".\Dist\GrandTheftAntique-Win64-Shipping.zip" `
 
 ---
 
-## 10. Upgrading to External 3D Meshes (Blender / Meshy / Fab / MetaHuman / Mixamo)
+## 10. Photorealistic 3D Asset Upgrades (Quixel Megascans, Rodin/Meshy VWs & MetaHuman/Mixamo Pappy)
 
-The C++ classes include drop-in mesh override hooks so you can swap in external `.fbx` / `.glb` models without touching gameplay code:
-- **Pappy (`APappyCharacter::CustomPappyMesh`):** Import a rigged `USkeletalMesh` into `unreal/Content/Characters/Pappy/` and assign it to `CustomPappyMesh` — automatically hides the procedural Pappy rig while keeping movement, animations, camera, and lantern intact.
-- **Vintage VWs (`AVintageVWVehicle::CustomVehicleMesh`):** Import a `UStaticMesh` into `unreal/Content/Vehicles/` and assign it to `CustomVehicleMesh` — keeps driving physics, roof-rack cargo, headlights, horn, radio, and Pay 'n' Patina respray intact.
-- **Environment (`Window → Fab`):** Drag-and-drop Quixel Megascans foliage, rocks, and architectural props right into the map.
+**Grand Theft Antique** includes a **zero-wiring automatic asset pipeline** (`FGTACustomAssetResolver`) that auto-discovers, auto-scales, auto-orients, and auto-grounds external 3D assets dropped into `Content/CustomAssets/` (and auto-cooks them into standalone `.exe` builds!):
+
+- **Step 1 — Quixel Megascans (via Fab in UE 5.9):** Drop oaks, pines, palms, shrubs, grass clumps (GPU-instanced via `UInstancedStaticMeshComponent`), rocks, and optional PBR ground/road materials into `Content/CustomAssets/Megascans/`.
+- **Step 2 — Hyper3D Rodin / Meshy / Fab Vintage VWs:** Drop `.fbx`/`.glb` models into `Content/CustomAssets/Vehicles/Beetle/` and `Content/CustomAssets/Vehicles/Bus/` (auto-rotated to `+X`, auto-scaled to real 408 cm / 435 cm VW length, and roof-rack height adjusted automatically!).
+- **Step 3 — MetaHuman Creator OR Meshy + Mixamo Pappy:** Drop a MetaHuman Blueprint (`BP_Pappy*`) OR a Mixamo-rigged `USkeletalMesh` + `Idle`/`Walk`/`Run` `.fbx` loops into `Content/CustomAssets/Pappy/` (auto-plays animations even without creating an Animation Blueprint!).
+
+See the full step-by-step playbook with exact Fab queries & Rodin/Meshy prompts in **[`ASSET_UPGRADE_GUIDE.md`](ASSET_UPGRADE_GUIDE.md)**, and run **`Scripts/setup_custom_assets.py`** inside Unreal Editor (**Tools → Execute Python Script…**) to create all folders in 1 click!

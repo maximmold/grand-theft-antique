@@ -1,6 +1,8 @@
 #include "Characters/PappyCharacter.h"
 
 #include "AI/HOAPatrolCart.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -17,6 +19,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Procedural/GTACustomAssetResolver.h"
 #include "Procedural/GTAMeshHelper.h"
 #include "UI/GTAHud.h"
 #include "Vehicles/VintageVWVehicle.h"
@@ -202,18 +205,95 @@ void APappyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (CustomPappyMesh)
+	// Auto-discover MetaHuman Creator Blueprint OR Meshy+Mixamo SkeletalMesh & animations from Content/CustomAssets/Pappy/
+	const FPappyCustomAssets Resolved = FGTACustomAssetResolver::ResolvePappyAssets();
+	if (!CustomMetaHumanActorClass && Resolved.MetaHumanActorClass)
+	{
+		CustomMetaHumanActorClass = Resolved.MetaHumanActorClass;
+	}
+	if (!CustomPappyMesh && Resolved.SkeletalMesh)
+	{
+		CustomPappyMesh = Resolved.SkeletalMesh;
+	}
+	if (!CustomAnimBlueprintClass && Resolved.AnimBlueprintClass)
+	{
+		CustomAnimBlueprintClass = Resolved.AnimBlueprintClass;
+	}
+	if (!CustomIdleAnim && Resolved.IdleAnim) { CustomIdleAnim = Resolved.IdleAnim; }
+	if (!CustomWalkAnim && Resolved.WalkAnim) { CustomWalkAnim = Resolved.WalkAnim; }
+	if (!CustomRunAnim && Resolved.RunAnim) { CustomRunAnim = Resolved.RunAnim; }
+	if (!CustomCrouchAnim && Resolved.CrouchAnim) { CustomCrouchAnim = Resolved.CrouchAnim; }
+
+	bool bUsedCustomVisual = false;
+
+	// Priority 1: Native UE 5.9 MetaHuman Blueprint Actor (e.g. BP_PappyMetaHuman)
+	if (CustomMetaHumanActorClass)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.Owner = this;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			SpawnedMetaHumanActor = World->SpawnActor<AActor>(CustomMetaHumanActorClass, GetActorLocation(), GetActorRotation(), SpawnParams);
+			if (SpawnedMetaHumanActor)
+			{
+				SpawnedMetaHumanActor->SetActorEnableCollision(false);
+				SpawnedMetaHumanActor->AttachToComponent(GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+				SpawnedMetaHumanActor->SetActorRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
+				SpawnedMetaHumanActor->SetActorRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+				if (USkeletalMeshComponent* SkelMesh = GetMesh())
+				{
+					SkelMesh->SetVisibility(false);
+				}
+				ProceduralRigRoot->SetVisibility(false, true);
+				bUsedCustomVisual = true;
+				UE_LOG(LogTemp, Display, TEXT("[GTA Custom Assets] Pappy upgraded to MetaHuman Blueprint '%s'!"), *CustomMetaHumanActorClass->GetName());
+			}
+		}
+	}
+
+	// Priority 2: Meshy + Mixamo Rigged SkeletalMesh (+ AnimBP or zero-AnimBP Idle/Walk/Run sequences!)
+	if (!bUsedCustomVisual && CustomPappyMesh)
 	{
 		if (USkeletalMeshComponent* SkelMesh = GetMesh())
 		{
 			SkelMesh->SetSkeletalMeshAsset(CustomPappyMesh);
-			SkelMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
+
+			// Auto-scale to Pappy's exact 178cm standing height and align feet cleanly to capsule floor (-88cm)
+			const FBox MeshBox = CustomPappyMesh->GetImportedBounds().GetBox();
+			const float RawHeight = FMath::Max(1.0f, static_cast<float>(MeshBox.GetSize().Z));
+			const float UniformScale = FMath::Clamp(178.0f / RawHeight, 0.02f, 200.0f);
+			const float GroundZ = -88.0f - static_cast<float>(MeshBox.Min.Z) * UniformScale;
+
+			SkelMesh->SetRelativeScale3D(FVector(UniformScale));
+			SkelMesh->SetRelativeLocation(FVector(0.0f, 0.0f, GroundZ));
 			SkelMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
 			SkelMesh->SetVisibility(true);
+
+			if (CustomAnimBlueprintClass)
+			{
+				SkelMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+				SkelMesh->SetAnimInstanceClass(CustomAnimBlueprintClass);
+			}
+			else if (CustomIdleAnim || CustomWalkAnim || CustomRunAnim || CustomCrouchAnim)
+			{
+				SkelMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				UpdateCustomPappyAnimation();
+			}
+
+			ProceduralRigRoot->SetVisibility(false, true);
+			bUsedCustomVisual = true;
+			UE_LOG(LogTemp, Display, TEXT("[GTA Custom Assets] Pappy upgraded to SkeletalMesh '%s' (Scale=%.3f, AnimBP=%s, Idle=%s, Walk=%s, Run=%s)"),
+				*CustomPappyMesh->GetName(), UniformScale,
+				CustomAnimBlueprintClass ? TEXT("YES") : TEXT("No"),
+				CustomIdleAnim ? TEXT("YES") : TEXT("No"),
+				CustomWalkAnim ? TEXT("YES") : TEXT("No"),
+				CustomRunAnim ? TEXT("YES") : TEXT("No"));
 		}
-		ProceduralRigRoot->SetVisibility(false, true);
 	}
-	else
+
+	// Priority 3: Built-in high-detail sculpted procedural Pappy rig
+	if (!bUsedCustomVisual)
 	{
 		if (USkeletalMeshComponent* SkelMesh = GetMesh())
 		{
@@ -823,11 +903,56 @@ void APappyCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateCameraSettings(DeltaSeconds, false);
 		PollMenuShortcutKeys();
-		if (!CustomPappyMesh)
+		if (SpawnedMetaHumanActor)
+		{
+			// MetaHuman Blueprint drives its own animation blueprint cleanly while attached to Pappy
+		}
+		else if (CustomPappyMesh)
+		{
+			if (!CustomAnimBlueprintClass)
+			{
+				UpdateCustomPappyAnimation();
+			}
+		}
+		else
 		{
 			SyncCarriedAntiqueVisual();
 			UpdateProceduralAnimations(DeltaSeconds);
 		}
+	}
+}
+
+void APappyCharacter::UpdateCustomPappyAnimation()
+{
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	if (!SkelMesh || !CustomPappyMesh || CustomAnimBlueprintClass)
+	{
+		return;
+	}
+
+	const float Speed2D = static_cast<float>(GetVelocity().Size2D());
+	UAnimSequence* DesiredAnim = CustomIdleAnim;
+	if (bIsSneaking && CustomCrouchAnim)
+	{
+		DesiredAnim = CustomCrouchAnim;
+	}
+	else if (Speed2D > 460.0f && CustomRunAnim)
+	{
+		DesiredAnim = CustomRunAnim;
+	}
+	else if (Speed2D > 25.0f && CustomWalkAnim)
+	{
+		DesiredAnim = CustomWalkAnim;
+	}
+	else if (!DesiredAnim)
+	{
+		DesiredAnim = CustomWalkAnim ? CustomWalkAnim : CustomRunAnim;
+	}
+
+	if (DesiredAnim && DesiredAnim != LastPlayedCustomAnim)
+	{
+		LastPlayedCustomAnim = DesiredAnim;
+		SkelMesh->PlayAnimation(DesiredAnim, true);
 	}
 }
 
@@ -1574,6 +1699,10 @@ void APappyCharacter::EnterVehicle(AVintageVWVehicle* Vehicle)
 	bIsSneaking = false;
 
 	SetActorHiddenInGame(true);
+	if (SpawnedMetaHumanActor)
+	{
+		SpawnedMetaHumanActor->SetActorHiddenInGame(true);
+	}
 	SetActorEnableCollision(false);
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
@@ -1590,6 +1719,10 @@ void APappyCharacter::ReturnToOnFoot(const FVector& SpawnLoc)
 
 	SetActorLocation(SpawnLoc, false, nullptr, ETeleportType::TeleportPhysics);
 	SetActorHiddenInGame(false);
+	if (SpawnedMetaHumanActor)
+	{
+		SpawnedMetaHumanActor->SetActorHiddenInGame(false);
+	}
 	SetActorEnableCollision(true);
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())

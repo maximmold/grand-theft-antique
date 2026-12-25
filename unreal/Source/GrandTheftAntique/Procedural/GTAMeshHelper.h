@@ -224,6 +224,28 @@ public:
 		UMaterialInterface* Material,
 		const FName& Name = NAME_None);
 
+	/** Places any external Fab/Quixel Megascans UStaticMesh auto-scaled to TargetHeightCm and grounded flush at GroundLocation.Z. */
+	static UStaticMeshComponent* AddAutoFittedStaticMesh(
+		AActor* Owner, USceneComponent* Parent,
+		UStaticMesh* Mesh,
+		float TargetHeightCm,
+		const FVector& GroundLocation,
+		const FRotator& Rotation,
+		bool bCollision = false,
+		bool bCastShadow = true,
+		const FName& Name = NAME_None);
+
+	/** GPU-instances an external Quixel Megascans grass/wildflower UStaticMesh across a meadow zone in a single fast draw call. */
+	static class UInstancedStaticMeshComponent* AddInstancedFoliagePatch(
+		AActor* Owner, USceneComponent* Parent,
+		UStaticMesh* Mesh,
+		float TargetHeightCm,
+		float HalfExtentX, float HalfExtentY,
+		int32 InstanceCount,
+		int32 Seed,
+		const FVector& CenterLocation,
+		const FName& Name = NAME_None);
+
 	/** Builds a complete stylized antique prop on Parent (used for world pickups, carrying, and VW roof racks). */
 	static void BuildAntiqueVisual(AActor* Owner, USceneComponent* Parent, const FString& AntiqueId, float UniformScale = 1.0f);
 };

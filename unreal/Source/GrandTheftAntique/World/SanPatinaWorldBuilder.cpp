@@ -2,6 +2,7 @@
 
 #include "AI/HOAPatrolCart.h"
 #include "Core/GTAGameState.h"
+#include "Procedural/GTACustomAssetResolver.h"
 #include "Procedural/GTAMeshHelper.h"
 #include "Vehicles/VintageVWVehicle.h"
 #include "World/GTAInteractables.h"
@@ -51,6 +52,7 @@ void ASanPatinaWorldBuilder::BeginPlay()
 {
 	Super::BeginPlay();
 
+	LoadCustomMegascansAssets();
 	BuildLumenAtmosphere();
 	BuildBaseLandscapeAndRoads();
 	BuildDistrict1_Homestead();
@@ -63,6 +65,55 @@ void ASanPatinaWorldBuilder::BeginPlay()
 
 	ApplyZoneAtmosphere(TEXT("OVERWORLD"));
 	UpdateDayNightCycle(9.5f, 0.0f, TEXT("OVERWORLD"));
+}
+
+void ASanPatinaWorldBuilder::LoadCustomMegascansAssets()
+{
+	auto LoadPool = [](const TCHAR* Path, TArray<TObjectPtr<UStaticMesh>>& OutPool)
+	{
+		OutPool.Reset();
+		TArray<UStaticMesh*> RawMeshes;
+		FGTACustomAssetResolver::FindStaticMeshesInPath(Path, RawMeshes);
+		for (UStaticMesh* Mesh : RawMeshes)
+		{
+			OutPool.Add(Mesh);
+		}
+	};
+
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Oaks"),   MegascansOakMeshes);
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Pines"),  MegascansPineMeshes);
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Palms"),  MegascansPalmMeshes);
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Shrubs"), MegascansShrubMeshes);
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Grass"),  MegascansGrassMeshes);
+	LoadPool(TEXT("/Game/CustomAssets/Megascans/Rocks"),  MegascansRockMeshes);
+
+	MegascansGroundMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Grass"));
+	if (!MegascansGroundMat)
+	{
+		MegascansGroundMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Ground"));
+	}
+	MegascansRoadMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Asphalt"));
+	if (!MegascansRoadMat)
+	{
+		MegascansRoadMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Road"));
+	}
+	MegascansGravelMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Gravel"));
+	if (!MegascansGravelMat)
+	{
+		MegascansGravelMat = FGTACustomAssetResolver::FindMaterialInPath(TEXT("/Game/CustomAssets/Megascans/Materials"), TEXT("Dirt"));
+	}
+
+	UE_LOG(LogTemp, Display,
+		TEXT("[GTA Custom Assets] Megascans loaded -> Oaks:%d Pines:%d Palms:%d Shrubs:%d Grass:%d Rocks:%d GroundMat:%s RoadMat:%s GravelMat:%s"),
+		MegascansOakMeshes.Num(),
+		MegascansPineMeshes.Num(),
+		MegascansPalmMeshes.Num(),
+		MegascansShrubMeshes.Num(),
+		MegascansGrassMeshes.Num(),
+		MegascansRockMeshes.Num(),
+		MegascansGroundMat ? TEXT("YES") : TEXT("Procedural"),
+		MegascansRoadMat ? TEXT("YES") : TEXT("Procedural"),
+		MegascansGravelMat ? TEXT("YES") : TEXT("Procedural"));
 }
 
 void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
@@ -455,10 +506,10 @@ FString ASanPatinaWorldBuilder::ResolveDistrictName(const FVector& WorldLoc, con
 
 void ASanPatinaWorldBuilder::BuildBaseLandscapeAndRoads()
 {
-	UMaterialInstanceDynamic* ValleyGrassMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.44f, 0.19f));
+	UMaterialInterface* ValleyGrassMat = MegascansGroundMat ? MegascansGroundMat.Get() : static_cast<UMaterialInterface*>(FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.44f, 0.19f)));
 	UMaterialInstanceDynamic* FoothillMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.20f, 0.36f, 0.22f));
 	UMaterialInstanceDynamic* DistantRidgeMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.21f, 0.30f, 0.40f));
-	UMaterialInstanceDynamic* AsphaltMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.15f, 0.17f));
+	UMaterialInterface* AsphaltMat = MegascansRoadMat ? MegascansRoadMat.Get() : static_cast<UMaterialInterface*>(FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.15f, 0.17f)));
 	UMaterialInstanceDynamic* SidewalkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.74f, 0.72f, 0.67f));
 	UMaterialInstanceDynamic* YellowDashMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.76f, 0.16f), 0.18f);
 	UMaterialInstanceDynamic* WhiteLineMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.92f, 0.92f, 0.90f), 0.10f);
@@ -529,7 +580,7 @@ void ASanPatinaWorldBuilder::BuildDistrict1_Homestead()
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	UMaterialInstanceDynamic* GravelMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.58f, 0.54f, 0.46f));
+	UMaterialInterface* GravelMat = MegascansGravelMat ? MegascansGravelMat.Get() : static_cast<UMaterialInterface*>(FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.58f, 0.54f, 0.46f)));
 	UMaterialInstanceDynamic* WhiteClapboardMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.95f, 0.94f, 0.90f));
 	UMaterialInstanceDynamic* StoneFoundMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.45f, 0.43f, 0.40f));
 	UMaterialInstanceDynamic* StandingSeamMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.24f, 0.34f, 0.30f));
@@ -755,10 +806,10 @@ void ASanPatinaWorldBuilder::BuildDistrict1_Homestead()
 
 	// --- Boulder-Framed Cave Entrance Portal to Whispering Hollow Cavern (X=-26000, Y=-6600) ---
 	const FVector CaveEntPos(-26000.0f, -6600.0f, 0.0f);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 420.0f, FVector(1.3f, 1.1f, 1.4f), 11, CaveEntPos + FVector(-460.0f, -160.0f, 260.0f), CliffRockMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.2f, 1.1f, 1.45f), 17, CaveEntPos + FVector(460.0f, -160.0f, 270.0f), CliffRockMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 480.0f, FVector(1.8f, 1.2f, 0.9f), 23, CaveEntPos + FVector(0.0f, -260.0f, 520.0f), CliffRockMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 560.0f, FVector(2.2f, 1.4f, 1.5f), 31, CaveEntPos + FVector(0.0f, -640.0f, 440.0f), CliffRockMat, true);
+	AddNaturalRock(420.0f, FVector(1.3f, 1.1f, 1.4f), 11, CaveEntPos + FVector(-460.0f, -160.0f, 260.0f), CliffRockMat, true);
+	AddNaturalRock(440.0f, FVector(1.2f, 1.1f, 1.45f), 17, CaveEntPos + FVector(460.0f, -160.0f, 270.0f), CliffRockMat, true);
+	AddNaturalRock(480.0f, FVector(1.8f, 1.2f, 0.9f), 23, CaveEntPos + FVector(0.0f, -260.0f, 520.0f), CliffRockMat, true);
+	AddNaturalRock(560.0f, FVector(2.2f, 1.4f, 1.5f), 31, CaveEntPos + FVector(0.0f, -640.0f, 440.0f), CliffRockMat, true);
 
 	if (ACavePortal* CaveEntry = World->SpawnActor<ACavePortal>(ACavePortal::StaticClass(), CaveEntPos, FRotator::ZeroRotator, SpawnParams))
 	{
@@ -1159,9 +1210,9 @@ void ASanPatinaWorldBuilder::BuildDistrict4_BaysideBoardwalk()
 	// --- Towering Red-and-White San Patina Coastal Lighthouse (X=44200, Y=-1650) ---
 	const FVector LHPos(44200.0f, -1650.0f, 0.0f);
 	// Rocky breakwater island base
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 720.0f, FVector(1.5f, 1.4f, 0.65f), 41, LHPos + FVector(0.0f, 0.0f, 80.0f), RockMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 420.0f, FVector(1.2f, 1.1f, 0.7f), 43, LHPos + FVector(-560.0f, 340.0f, 40.0f), RockMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.3f, 1.0f, 0.6f), 47, LHPos + FVector(520.0f, -320.0f, 40.0f), RockMat, true);
+	AddNaturalRock(720.0f, FVector(1.5f, 1.4f, 0.65f), 41, LHPos + FVector(0.0f, 0.0f, 80.0f), RockMat, true);
+	AddNaturalRock(420.0f, FVector(1.2f, 1.1f, 0.7f), 43, LHPos + FVector(-560.0f, 340.0f, 40.0f), RockMat, true);
+	AddNaturalRock(440.0f, FVector(1.3f, 1.0f, 0.6f), 47, LHPos + FVector(520.0f, -320.0f, 40.0f), RockMat, true);
 
 	// Red-and-White Striped Cylindrical Tower (24m tall!)
 	const float BandHeights[6] = { 360.0f, 360.0f, 360.0f, 360.0f, 360.0f, 360.0f };
@@ -1225,8 +1276,8 @@ void ASanPatinaWorldBuilder::BuildDistrict5_CavernAndSanctuary()
 	for (int32 i = 0; i < 11; ++i)
 	{
 		const float Y = -28600.0f - i * 980.0f;
-		FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.1f, 1.3f, 1.7f), 100 + i, FVector(-2550.0f, Y, -5520.0f), LimestoneMat, true);
-		FGTAMeshHelper::AddBoulder(this, WorldRoot, 440.0f, FVector(1.1f, 1.3f, 1.7f), 200 + i, FVector( 2550.0f, Y, -5520.0f), LimestoneMat, true);
+		AddNaturalRock(440.0f, FVector(1.1f, 1.3f, 1.7f), 100 + i, FVector(-2550.0f, Y, -5520.0f), LimestoneMat, true);
+		AddNaturalRock(440.0f, FVector(1.1f, 1.3f, 1.7f), 200 + i, FVector( 2550.0f, Y, -5520.0f), LimestoneMat, true);
 
 		// Hanging Stalactites
 		const float SX = (i % 2 == 0 ? -1050.0f : 1100.0f);
@@ -1345,14 +1396,14 @@ void ASanPatinaWorldBuilder::BuildDistrict5_CavernAndSanctuary()
 		const float Angle = (static_cast<float>(i) / CliffCount) * TWO_PI;
 		const float R = 5200.0f + FMath::Sin(i * 1.9f) * 350.0f;
 		const FVector CliffPos = SancOrigin + FVector(FMath::Cos(Angle) * R, FMath::Sin(Angle) * R, 950.0f);
-		FGTAMeshHelper::AddBoulder(this, WorldRoot, 1150.0f, FVector(1.3f, 1.2f, 1.9f), 300 + i, CliffPos, CliffMat, true);
+		AddNaturalRock(1150.0f, FVector(1.3f, 1.2f, 1.9f), 300 + i, CliffPos, CliffMat, true);
 	}
 
 	// Cascading Mountain Waterfall & Crystal Pool on North Cliff
 	FGTAMeshHelper::AddBox(this, WorldRoot, FVector(860.0f, 180.0f, 2400.0f), SancOrigin + FVector(0.0f, -4550.0f, 1200.0f), FRotator::ZeroRotator, WaterfallMat);
 	FGTAMeshHelper::AddCylinder(this, WorldRoot, 1180.0f, 16.0f, SancOrigin + FVector(0.0f, -3350.0f, 6.0f), FRotator::ZeroRotator, RiverGlowMat);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 340.0f, FVector(1.2f, 1.0f, 0.7f), 350, SancOrigin + FVector(-1180.0f, -3400.0f, 110.0f), CliffMat, true);
-	FGTAMeshHelper::AddBoulder(this, WorldRoot, 360.0f, FVector(1.3f, 1.0f, 0.75f), 351, SancOrigin + FVector( 1200.0f, -3300.0f, 120.0f), CliffMat, true);
+	AddNaturalRock(340.0f, FVector(1.2f, 1.0f, 0.7f), 350, SancOrigin + FVector(-1180.0f, -3400.0f, 110.0f), CliffMat, true);
+	AddNaturalRock(360.0f, FVector(1.3f, 1.0f, 0.75f), 351, SancOrigin + FVector( 1200.0f, -3300.0f, 120.0f), CliffMat, true);
 
 	// 3 Painted Cedar Longhouses
 	AddCedarLonghouse(SancOrigin + FVector(-2550.0f, -300.0f, 0.0f), 25.0f);
@@ -1363,7 +1414,7 @@ void ASanPatinaWorldBuilder::BuildDistrict5_CavernAndSanctuary()
 	for (int32 r = 0; r < 10; ++r)
 	{
 		const float A = (static_cast<float>(r) / 10.0f) * TWO_PI;
-		FGTAMeshHelper::AddBoulder(this, WorldRoot, 48.0f, FVector(1.0f, 1.0f, 0.75f), 400 + r, SancOrigin + FVector(FMath::Cos(A) * 165.0f, FMath::Sin(A) * 165.0f, 22.0f), CliffMat);
+		AddNaturalRock(48.0f, FVector(1.0f, 1.0f, 0.75f), 400 + r, SancOrigin + FVector(FMath::Cos(A) * 165.0f, FMath::Sin(A) * 165.0f, 22.0f), CliffMat);
 	}
 	FGTAMeshHelper::AddCone(this, WorldRoot, 86.0f, 175.0f, SancOrigin + FVector(0.0f, 0.0f, 88.0f), FRotator::ZeroRotator, HearthFireMat);
 	if (UPointLightComponent* HearthLight = NewObject<UPointLightComponent>(this, TEXT("SanctuaryHearthLight")))
@@ -1520,17 +1571,34 @@ void ASanPatinaWorldBuilder::BuildLushMeadowGrassAndGroves()
 	auto AddMeadowZone = [&](const FVector& Center, float HalfX, float HalfY, int32 Density, int32 Seed, bool bAddFlowers)
 	{
 		// Subtle multi-tone ground turf variation disc underneath the 3D grass blades (breaks up flat valley floor!)
-		if (UStaticMeshComponent* TurfDisc = FGTAMeshHelper::AddCylinder(this, WorldRoot, FMath::Max(HalfX, HalfY) * 0.92f, 2.2f,
-			Center + FVector(0.0f, 0.0f, 0.5f), FRotator::ZeroRotator, (Seed % 2 == 0) ? CloverTurfMat : SunlitTurfMat))
+		if (!MegascansGroundMat)
 		{
-			TurfDisc->SetCastShadow(false);
-			TurfDisc->bAffectDistanceFieldLighting = false;
+			if (UStaticMeshComponent* TurfDisc = FGTAMeshHelper::AddCylinder(this, WorldRoot, FMath::Max(HalfX, HalfY) * 0.92f, 2.2f,
+				Center + FVector(0.0f, 0.0f, 0.5f), FRotator::ZeroRotator, (Seed % 2 == 0) ? CloverTurfMat : SunlitTurfMat))
+			{
+				TurfDisc->SetCastShadow(false);
+				TurfDisc->bAffectDistanceFieldLighting = false;
+			}
 		}
 
-		// 3 layered shades of curved 3D grass blades batched into just 3 fast draw calls!
-		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 5, 22.0f, 44.0f, Seed,       Center, GrassDeepMat);
-		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 4, 26.0f, 52.0f, Seed + 101, Center, GrassMidMat);
-		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, FMath::Max(8, Density / 2), 4, 18.0f, 38.0f, Seed + 203, Center, GrassSunlitMat);
+		if (MegascansGrassMeshes.Num() > 0)
+		{
+			// Photorealistic GPU-instanced Quixel Megascans meadow grass (1-2 fast ISM draw calls per zone!)
+			const int32 PrimaryIdx = FMath::Abs(Seed) % MegascansGrassMeshes.Num();
+			FGTAMeshHelper::AddInstancedFoliagePatch(this, WorldRoot, MegascansGrassMeshes[PrimaryIdx], 44.0f, HalfX, HalfY, Density * 2, Seed, Center);
+			if (MegascansGrassMeshes.Num() > 1)
+			{
+				const int32 SecondaryIdx = (PrimaryIdx + 1) % MegascansGrassMeshes.Num();
+				FGTAMeshHelper::AddInstancedFoliagePatch(this, WorldRoot, MegascansGrassMeshes[SecondaryIdx], 36.0f, HalfX * 0.92f, HalfY * 0.92f, FMath::Max(10, Density), Seed + 131, Center);
+			}
+		}
+		else
+		{
+			// 3 layered shades of curved 3D grass blades batched into just 3 fast draw calls!
+			FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 5, 22.0f, 44.0f, Seed,       Center, GrassDeepMat);
+			FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 4, 26.0f, 52.0f, Seed + 101, Center, GrassMidMat);
+			FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, FMath::Max(8, Density / 2), 4, 18.0f, 38.0f, Seed + 203, Center, GrassSunlitMat);
+		}
 
 		if (bAddFlowers)
 		{
@@ -1647,6 +1715,21 @@ void ASanPatinaWorldBuilder::BuildLushMeadowGrassAndGroves()
 
 void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed)
 {
+	if (MegascansOakMeshes.Num() > 0)
+	{
+		FRandomStream Rng(Seed * 97 + 13);
+		UStaticMesh* OakMesh = MegascansOakMeshes[FMath::Abs(Seed) % MegascansOakMeshes.Num()];
+		const float Yaw = Rng.FRandRange(0.0f, 360.0f);
+		FGTAMeshHelper::AddAutoFittedStaticMesh(this, WorldRoot, OakMesh, 690.0f * Scale, Location, FRotator(0.0f, Yaw, 0.0f), false, true);
+		// Invisible core trunk collision cylinder so Pappy & VWs collide smoothly with the trunk
+		if (UStaticMeshComponent* TrunkCol = FGTAMeshHelper::AddCylinder(this, WorldRoot, 28.0f * Scale, 280.0f * Scale, Location + FVector(0.0f, 0.0f, 140.0f * Scale), FRotator::ZeroRotator, nullptr, true))
+		{
+			TrunkCol->SetVisibility(false);
+			TrunkCol->SetCastShadow(false);
+		}
+		return;
+	}
+
 	UMaterialInstanceDynamic* BarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.28f, 0.19f, 0.12f));
 	UMaterialInstanceDynamic* BarkDarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.20f, 0.13f, 0.08f));
 
@@ -1734,11 +1817,23 @@ void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Sca
 
 void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
 {
+	const int32 Seed = FMath::Abs(FMath::RoundToInt(Location.X * 0.07f + Location.Y * 0.13f));
+	if (MegascansPineMeshes.Num() > 0)
+	{
+		FRandomStream Rng(Seed * 71 + 5);
+		UStaticMesh* PineMesh = MegascansPineMeshes[Seed % MegascansPineMeshes.Num()];
+		FGTAMeshHelper::AddAutoFittedStaticMesh(this, WorldRoot, PineMesh, 880.0f * Scale, Location, FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f), false, true);
+		if (UStaticMeshComponent* TrunkCol = FGTAMeshHelper::AddCylinder(this, WorldRoot, 24.0f * Scale, 260.0f * Scale, Location + FVector(0.0f, 0.0f, 130.0f * Scale), FRotator::ZeroRotator, nullptr, true))
+		{
+			TrunkCol->SetVisibility(false);
+			TrunkCol->SetCastShadow(false);
+		}
+		return;
+	}
+
 	UMaterialInstanceDynamic* BarkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.26f, 0.16f, 0.10f));
 	UMaterialInstanceDynamic* PineDeepMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.08f, 0.23f, 0.11f));
 	UMaterialInstanceDynamic* PineSunMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.34f, 0.15f));
-
-	const int32 Seed = FMath::Abs(FMath::RoundToInt(Location.X * 0.07f + Location.Y * 0.13f));
 
 	// Tapered rough-bark evergreen trunk with root flare
 	const TArray<FSculptRing> PineTrunk = {
@@ -1781,6 +1876,19 @@ void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
 
 void ASanPatinaWorldBuilder::AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg)
 {
+	if (MegascansPalmMeshes.Num() > 0)
+	{
+		const int32 Seed = FMath::Abs(FMath::RoundToInt(Location.X * 0.09f + Location.Y * 0.11f));
+		UStaticMesh* PalmMesh = MegascansPalmMeshes[Seed % MegascansPalmMeshes.Num()];
+		FGTAMeshHelper::AddAutoFittedStaticMesh(this, WorldRoot, PalmMesh, HeightCm + 160.0f, Location, FRotator(0.0f, LeanYawDeg, 0.0f), false, true);
+		if (UStaticMeshComponent* TrunkCol = FGTAMeshHelper::AddCylinder(this, WorldRoot, 20.0f, 240.0f, Location + FVector(0.0f, 0.0f, 120.0f), FRotator::ZeroRotator, nullptr, true))
+		{
+			TrunkCol->SetVisibility(false);
+			TrunkCol->SetCastShadow(false);
+		}
+		return;
+	}
+
 	UMaterialInstanceDynamic* TrunkMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.44f, 0.34f, 0.22f));
 	UMaterialInstanceDynamic* CoconutMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.32f, 0.20f, 0.10f));
 	UMaterialInstanceDynamic* FrondDeepMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.14f, 0.44f, 0.16f));
@@ -1828,6 +1936,14 @@ void ASanPatinaWorldBuilder::AddPalmTree(const FVector& Location, float HeightCm
 
 void ASanPatinaWorldBuilder::AddShrubCluster(const FVector& Location, float Scale, const FLinearColor& FoliageColor, int32 Seed)
 {
+	if (MegascansShrubMeshes.Num() > 0)
+	{
+		FRandomStream Rng(Seed * 53 + 7);
+		UStaticMesh* ShrubMesh = MegascansShrubMeshes[FMath::Abs(Seed) % MegascansShrubMeshes.Num()];
+		FGTAMeshHelper::AddAutoFittedStaticMesh(this, WorldRoot, ShrubMesh, 118.0f * Scale, Location, FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f), false, true);
+		return;
+	}
+
 	const FLinearColor DeepCol(FoliageColor.R * 0.65f, FoliageColor.G * 0.68f, FoliageColor.B * 0.65f, 1.0f);
 	const FLinearColor SunCol = FMath::Lerp(FoliageColor, FLinearColor(0.88f, 0.84f, 0.36f, 1.0f), 0.22f);
 	UMaterialInstanceDynamic* BaseMat = FGTAMeshHelper::CreateMaterial(this, DeepCol);
@@ -1857,6 +1973,21 @@ void ASanPatinaWorldBuilder::AddShrubCluster(const FVector& Location, float Scal
 	{
 		TopShrub->SetCastShadow(false);
 	}
+}
+
+void ASanPatinaWorldBuilder::AddNaturalRock(float RadiusCm, const FVector& ScaleVec, int32 Seed, const FVector& Location, UMaterialInterface* FallbackMat, bool bCollision)
+{
+	if (MegascansRockMeshes.Num() > 0)
+	{
+		FRandomStream Rng(Seed * 41 + 19);
+		UStaticMesh* RockMesh = MegascansRockMeshes[FMath::Abs(Seed) % MegascansRockMeshes.Num()];
+		const float TargetH = FMath::Max(40.0f, RadiusCm * 1.9f * static_cast<float>(ScaleVec.Z));
+		const FVector GroundBase = Location - FVector(0.0f, 0.0f, RadiusCm * 0.55f * static_cast<float>(ScaleVec.Z));
+		FGTAMeshHelper::AddAutoFittedStaticMesh(this, WorldRoot, RockMesh, TargetH, GroundBase, FRotator(0.0f, Rng.FRandRange(0.0f, 360.0f), 0.0f), bCollision, RadiusCm >= 120.0f);
+		return;
+	}
+
+	FGTAMeshHelper::AddBoulder(this, WorldRoot, RadiusCm, ScaleVec, Seed, Location, FallbackMat, bCollision);
 }
 
 void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight)

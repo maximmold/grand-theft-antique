@@ -48,9 +48,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VW|Config")
 	FLinearColor TopColor = FLinearColor(0.95f, 0.93f, 0.85f);
 
-	/** Optional custom StaticMesh asset (e.g., from Meshy/Blender). When set, replaces the procedural body shell. */
+	/** Optional custom StaticMesh asset (e.g., from Hyper3D Rodin/Meshy/Fab). Auto-discovered from Content/CustomAssets/Vehicles/ if unset! */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VW|Custom 3D Assets")
 	TObjectPtr<UStaticMesh> CustomVehicleMesh;
+
+	/** Extra Yaw offset (e.g. 180.0 if an imported .fbx/.glb faces backward). Sideways 90-degree exports are auto-corrected! */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VW|Custom 3D Assets")
+	float CustomMeshYawOffsetDeg = 0.0f;
+
+	/** Hide procedural torus wheels when CustomVehicleMesh is active (recommended for complete Rodin/Meshy/Fab car models). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VW|Custom 3D Assets")
+	bool bHideProceduralWheelsWhenCustomMesh = true;
+
+	/** Keep procedural seated driver visible inside a custom imported mesh (disable if imported windows are opaque). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VW|Custom 3D Assets")
+	bool bShowSeatedPappyWithCustomMesh = false;
 
 	UPROPERTY(BlueprintReadOnly, Category = "VW|State")
 	bool bIsPlayerDriving = false;
