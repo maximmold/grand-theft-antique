@@ -43,3 +43,6 @@ unreal/*.VC.opendb
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local Blender Cycles preview renders (exports in BlenderExports/ are committed)
+unreal/RawAssets/BlenderPreviews/

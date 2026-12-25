@@ -57,8 +57,9 @@ Wait for `Result: Succeeded` (first build takes ~1–2 minutes; incremental rebu
 ### Launch & Play in Unreal Editor
 1. Double-click **`unreal\GrandTheftAntique.uproject`** (or launch it via Epic Games Launcher).
 2. Wait for initial shader compilation on first launch.
-3. Click the green **Play (▶)** button (or press **`Alt + P`**) — `ASanPatinaWorldBuilder` constructs the entire 5-district Lumen open world, spawns Pappy on his 1910 farmhouse porch, starts the 1960s Brit-Rock radio, and parks all 10 vintage Volkswagens!
-4. Press **`Enter`** or **`E`** on the title overlay to start playing.
+3. *(Recommended — 15 seconds, one-time)* Click **Tools → Execute Python Script…** and run **`unreal\Scripts\import_custom_assets.py`** to auto-import all included Blender PBR 3D assets (1967 VW Beetle, 1965 Split-Window VW Bus, rigged Pappy + 4 animations, Blue Ridge oaks/pines, mossy boulders, and meadow grass) into `Content/CustomAssets/`. See [`unreal/ASSET_UPGRADE_GUIDE.md`](ASSET_UPGRADE_GUIDE.md) for optional Fab Megascans, Hyper3D Rodin/Meshy, and MetaHuman swaps.
+4. Click the green **Play (▶)** button (or press **`Alt + P`**) — `ASanPatinaWorldBuilder` constructs the entire 5-district Lumen open world, spawns Pappy on his 1910 farmhouse porch, starts the 1960s Brit-Rock radio, and parks all 10 vintage Volkswagens!
+5. Press **`Enter`** or **`E`** on the title overlay to start playing.
 
 ---
 

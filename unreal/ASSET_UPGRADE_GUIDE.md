@@ -1,23 +1,49 @@
-# Grand Theft Antique (UE 5.9) — One-Afternoon Photorealistic 3D Asset Upgrade Guide
+# Grand Theft Antique (UE 5.9) — Custom 3D Asset Pipeline & Upgrade Guide
 
-Every C++ system in **Grand Theft Antique** (`FGTACustomAssetResolver`, `ASanPatinaWorldBuilder`, `AVintageVWVehicle`, `APappyCharacter`) now **auto-discovers, auto-scales, auto-orients, and auto-grounds** external 3D assets the instant you drop them into `Content/CustomAssets/` inside Unreal Editor 5.9 — **zero Blueprint wiring and zero C++ edits required!**
+Every C++ system in **Grand Theft Antique** (`FGTACustomAssetResolver`, `ASanPatinaWorldBuilder`, `AVintageVWVehicle`, `APappyCharacter`) **auto-discovers, auto-scales, auto-orients, and auto-grounds** 3D assets inside `Content/CustomAssets/` in Unreal Editor 5.9 — **zero Blueprint wiring and zero C++ edits required!**
 
-Anything left empty seamlessly falls back to the built-in sculpted procedural art, so you can upgrade **one category at a time** and hit **Play** right away.
+---
 
-> **Ready-to-Upload Image-to-3D Studio Pack Included (`unreal/RawAssets/ImageTo3D/`):**
-> For **10× sharper 3D models** than text prompts alone, drag these 3 pure-white-background studio images straight into **Image-to-3D** on **Hyper3D Rodin (`hyper3d.ai`)** or **Meshy (`meshy.ai`)**:
+## Instant 1-Click Upgrade (Included in Repo — Zero External Accounts!)
+
+We generated a complete starter pack of **Catmull-Clark subdivided, PBR-shaded 3D assets** using our repeatable **Blender 4.0 (`bpy`) pipeline** (`unreal/Scripts/blender/`), already exported and committed in `unreal/RawAssets/BlenderExports/`:
+
+- **1967 VW Beetle** (`Vehicles/Beetle/SM_VW_Beetle_67.glb`) — sculpted teardrop fenders, tinted glass greenhouse, chrome towel-bar bumpers, wide whitewalls
+- **1965 Split-Window VW Bus** (`Vehicles/Bus/SM_VW_Bus_65.glb`) — two-tone turquoise/pearl-cream Type 2 body, chrome V-chevron, 3D VW roundel, split front windshield
+- **Rigged Pappy + 4 Animations** (`Pappy/SK_Pappy.fbx` + `Anim_Pappy_{Idle,Walk,Run,Crouch}.fbx`) — clean charcoal crewneck sweatshirt, wire-frame glasses, salt-and-pepper hair, white mustache/goatee, Santa hat, relaxed jeans & sneakers
+- **Blue Ridge Foliage & Rocks** (`Megascans/{Oaks,Pines,Rocks,Grass}/*.glb`) — green oak, autumn maple, drooping Appalachian pine, mossy limestone boulders & 3-tone GPU-instanced meadow grass clump
+
+### Import Everything in 1 Click inside Unreal Editor 5.9:
+1. Open `unreal\GrandTheftAntique.uproject` in Unreal Engine 5.9.
+2. Go to **Tools → Execute Python Script…** *(if not visible, enable **Python Editor Script Plugin** in **Edit → Plugins** once)*.
+3. Select **`unreal\Scripts\import_custom_assets.py`**.
+4. Wait ~15 seconds for Unreal to import & save all 13 assets into `Content/CustomAssets/`.
+5. Hit **Play (▶)** — Pappy, every VW, every Oak/Pine/Rock, and every Meadow Grass patch upgrades automatically!
+
+> **Want to tweak or regenerate the Blender models?** Run any script under `unreal/Scripts/blender/` with Blender 4.0+:
+> ```bash
+> blender -b -P unreal/Scripts/blender/build_vw_vehicles.py
+> blender -b -P unreal/Scripts/blender/build_pappy_rigged.py
+> blender -b -P unreal/Scripts/blender/build_foliage_and_rocks.py
+> ```
+
+---
+
+## Optional Tier-2 Photorealistic Upgrades (Fab Megascans / Hyper3D Rodin / MetaHuman)
+
+Want to push any category even further later? Just replace the files inside the matching `Content/CustomAssets/` folder and hit **Play**!
+
+> **Studio Image-to-3D Pack Included (`unreal/RawAssets/ImageTo3D/`):**
+> For **10× sharper AI 3D models** than text prompts alone, drag these 3 pure-white-background studio renders straight into **Image-to-3D** on **Hyper3D Rodin (`hyper3d.ai`)** or **Meshy (`meshy.ai`)**:
 > 1. `unreal/RawAssets/ImageTo3D/vw_beetle_67_for_rodin.jpg` → export `.fbx`/`.glb` → drop into `Content/CustomAssets/Vehicles/Beetle/`
 > 2. `unreal/RawAssets/ImageTo3D/vw_bus_65_for_rodin.jpg` → export `.fbx`/`.glb` → drop into `Content/CustomAssets/Vehicles/Bus/`
 > 3. `unreal/RawAssets/ImageTo3D/pappy_a_pose_for_meshy.jpg` → export `.fbx` → auto-rig on **Mixamo.com** → drop `SK_Pappy` + `Idle`/`Walk`/`Run` FBXs into `Content/CustomAssets/Pappy/`
 
 ---
 
-## Step 0 (1 Minute): Create the Drop-In Folders in Unreal Editor 5.9
+## Folder Layout (`Content/CustomAssets/`)
 
-Either create these folders manually in the Content Browser, **or** run our 1-click Editor script:
-1. Inside Unreal Editor, go to **Tools → Execute Python Script…**
-2. Select **`unreal\Scripts\setup_custom_assets.py`** *(if "Execute Python Script" isn't visible, enable **Python Editor Script Plugin** in **Edit → Plugins** once)*.
-3. Your Content Browser now has this exact plug-and-play folder tree under `Content/CustomAssets/`:
+Running `import_custom_assets.py` (or `setup_custom_assets.py` if you just want empty folders) creates this exact plug-and-play tree:
 
 ```text
 Content/CustomAssets/
