@@ -39,3 +39,7 @@ unreal/*.opensdf
 unreal/*.sdf
 unreal/*.VC.db
 unreal/*.VC.opendb
+
+# Python bytecode
+__pycache__/
+*.pyc
