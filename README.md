@@ -4,11 +4,11 @@
 
 > *"Respect your elders. Especially when they have roof racks and an eye for Mid-Century Modern."*
 
-**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (macOS, Windows, Linux, Console, and Mobile) — plus a full **Unreal Engine 5.4+ Lumen Edition** in [`unreal/`](unreal/README_WINDOWS_UE5.md) for high-resolution Windows PC play with a 4× bigger 5-district open world! Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a weathered, sharp-eyed antique hunter with scruffy salt-and-pepper hair under his rumpled Santa hat and a clean, loose, relaxed-fit faded sweatshirt, who dominates San Patina County's estate sales behind the wheel of patina'd vintage air-cooled **Volkswagen Bugs and Microbuses**.
+**Grand Theft Antique** is a comedic, zero-gore open-world action-adventure & shop-empire indie game built for **Godot 4** (macOS, Windows, Linux, Console, and Mobile) — plus a full **Unreal Engine 5.9 Lumen Edition** in [`unreal/`](unreal/README_WINDOWS_UE5.md) for high-resolution Windows PC play with a 4× bigger 5-district open world! Inspired by classic *Grand Theft Auto* swagger and heist structure—without firearms or violence—you play as **Pappy**, a weathered, sharp-eyed antique hunter with scruffy salt-and-pepper hair under his rumpled Santa hat and a clean, loose, relaxed-fit faded sweatshirt, who dominates San Patina County's estate sales behind the wheel of patina'd vintage air-cooled **Volkswagen Bugs and Microbuses**.
 
 > **Two Editions Included:**
 > * **Mac / Lightweight Edition (Root folder — Godot 4.3+):** Fits easily on 32 GB Mac storage, runs in 2 seconds with `open -a Godot project.godot`.
-> * **High-Res Windows PC Edition ([`unreal/`](unreal/README_WINDOWS_UE5.md) — Unreal Engine 5.4+):** Real-time **Lumen GI**, **Volumetric Clouds**, **Virtual Shadow Maps**, a **4× bigger 5-district open world (~1.2 km × 1.0 km)**, **10 drivable vintage VWs**, and plug-and-play **Fab / Quixel Megascans / Mixamo** 3D mesh override slots!
+> * **High-Res Windows PC Edition ([`unreal/README_WINDOWS_UE5.md`](unreal/README_WINDOWS_UE5.md) — Unreal Engine 5.9):** Real-time **Lumen GI**, **Volumetric Clouds**, **Dynamic 24-Hour Day/Night Cycle (`[N]`)**, **Procedural 1960s Beatles-Style Brit-Rock Radio (`[Tab]`)**, a **4× bigger 5-district open world (~1.2 km × 1.0 km)**, **10 drivable sculpted vintage VWs**, **one-command standalone `.exe` packaging (`PackageWindowsExe.ps1`)**, and plug-and-play **Blender / Fab / Mixamo** 3D mesh override slots!
 
 ---
 

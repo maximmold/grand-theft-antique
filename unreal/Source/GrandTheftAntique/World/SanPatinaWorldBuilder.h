@@ -14,6 +14,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
 class USceneComponent;
+class UStaticMesh;
 
 /**
  * Procedural 5-District San Patina County Open World Builder with full UE5 Lumen,
@@ -40,6 +41,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	void LoadCustomMegascansAssets();
 	void BuildLumenAtmosphere();
 	void BuildBaseLandscapeAndRoads();
 	void BuildDistrict1_Homestead();
@@ -50,11 +52,12 @@ private:
 	void BuildLushMeadowGrassAndGroves();
 	void SpawnVintageVWFleet();
 
-	// Procedural foliage & architectural decoration helpers
+	// Procedural foliage & architectural decoration helpers (auto-swap to Quixel Megascans when imported!)
 	void AddDeciduousTree(const FVector& Location, float Scale, const FLinearColor& CanopyColor, int32 Seed);
 	void AddPineTree(const FVector& Location, float Scale);
 	void AddPalmTree(const FVector& Location, float HeightCm, float LeanYawDeg);
 	void AddShrubCluster(const FVector& Location, float Scale, const FLinearColor& FoliageColor, int32 Seed);
+	void AddNaturalRock(float RadiusCm, const FVector& ScaleVec, int32 Seed, const FVector& Location, UMaterialInterface* FallbackMat, bool bCollision = false);
 	void AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight = false);
 	void AddEstateDisplayTable(const FVector& Location, const FString& AntiqueId, const FString& DisplayName, int32 BaseValue, int32 HeatStars, const FString& PappyNote, const FString& Shoutout);
 	void AddSwapMeetTent(const FVector& Location, float YawDeg, const FLinearColor& CanopyColor, UMaterialInterface* PoleMat);
@@ -94,6 +97,50 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> NightLampMaterials;
+
+	// Auto-discovered Quixel Megascans (Fab) asset pools from Content/CustomAssets/Megascans/
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansOakMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansPineMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansPalmMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansShrubMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansGrassMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> MegascansRockMeshes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MegascansGroundMat;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MegascansRoadMat;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> MegascansGravelMat;
+
+	// Hard CDO references ensure UE5's Cooker always bundles Engine BasicShapes into standalone Shipping .exe builds
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedCubeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedSphereMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedCylinderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CookedConeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> CookedBasicShapeMaterial;
 
 	bool bNightSkyVisible = false;
 	float LastAppliedNightAlpha = -1.0f;

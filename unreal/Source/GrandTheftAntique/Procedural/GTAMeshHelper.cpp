@@ -1,4 +1,5 @@
 #include "Procedural/GTAMeshHelper.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
@@ -1568,6 +1569,91 @@ UProceduralMeshComponent* FGTAMeshHelper::AddStarfieldMesh(
 	PMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PMC->RegisterComponent();
 	return PMC;
+}
+
+UStaticMeshComponent* FGTAMeshHelper::AddAutoFittedStaticMesh(
+	AActor* Owner, USceneComponent* Parent,
+	UStaticMesh* Mesh,
+	float TargetHeightCm,
+	const FVector& GroundLocation,
+	const FRotator& Rotation,
+	bool bCollision,
+	bool bCastShadow,
+	const FName& Name)
+{
+	if (!Owner || !Parent || !Mesh)
+	{
+		return nullptr;
+	}
+
+	const FBox LocalBox = Mesh->GetBoundingBox();
+	const FVector Size = LocalBox.GetSize();
+	const float RawHeight = FMath::Max(1.0f, static_cast<float>(Size.Z));
+	const float UniformScale = FMath::Clamp(TargetHeightCm / RawHeight, 0.02f, 400.0f);
+	const float GroundOffsetZ = -static_cast<float>(LocalBox.Min.Z) * UniformScale;
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UStaticMeshComponent::StaticClass(), TEXT("MegascansMesh")) : Name;
+	UStaticMeshComponent* SMC = NewObject<UStaticMeshComponent>(Owner, CompName);
+	SMC->SetStaticMesh(Mesh);
+	SMC->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	if (bCollision)
+	{
+		SMC->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	SMC->SetCastShadow(bCastShadow);
+	SMC->bAffectDistanceFieldLighting = bCastShadow;
+	SMC->SetRelativeLocation(GroundLocation + FVector(0.0f, 0.0f, GroundOffsetZ));
+	SMC->SetRelativeRotation(Rotation);
+	SMC->SetRelativeScale3D(FVector(UniformScale));
+	SMC->SetupAttachment(Parent);
+	SMC->RegisterComponent();
+	return SMC;
+}
+
+UInstancedStaticMeshComponent* FGTAMeshHelper::AddInstancedFoliagePatch(
+	AActor* Owner, USceneComponent* Parent,
+	UStaticMesh* Mesh,
+	float TargetHeightCm,
+	float HalfExtentX, float HalfExtentY,
+	int32 InstanceCount,
+	int32 Seed,
+	const FVector& CenterLocation,
+	const FName& Name)
+{
+	if (!Owner || !Parent || !Mesh || InstanceCount <= 0)
+	{
+		return nullptr;
+	}
+
+	const FBox LocalBox = Mesh->GetBoundingBox();
+	const FVector Size = LocalBox.GetSize();
+	const float RawHeight = FMath::Max(1.0f, static_cast<float>(Size.Z));
+	const float BaseScale = FMath::Clamp(TargetHeightCm / RawHeight, 0.02f, 400.0f);
+
+	const FName CompName = Name.IsNone() ? MakeUniqueObjectName(Owner, UInstancedStaticMeshComponent::StaticClass(), TEXT("MegascansGrassISM")) : Name;
+	UInstancedStaticMeshComponent* ISM = NewObject<UInstancedStaticMeshComponent>(Owner, CompName);
+	ISM->SetStaticMesh(Mesh);
+	ISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ISM->SetCastShadow(false);
+	ISM->bAffectDistanceFieldLighting = false;
+	ISM->bAffectDynamicIndirectLighting = false;
+	ISM->SetRelativeLocation(CenterLocation);
+	ISM->SetupAttachment(Parent);
+	ISM->RegisterComponent();
+
+	FRandomStream Rng(Seed);
+	for (int32 i = 0; i < InstanceCount; ++i)
+	{
+		const float PX = Rng.FRandRange(-HalfExtentX, HalfExtentX);
+		const float PY = Rng.FRandRange(-HalfExtentY, HalfExtentY);
+		const float ScaleMult = Rng.FRandRange(0.75f, 1.32f);
+		const float S = BaseScale * ScaleMult;
+		const float GroundZ = -static_cast<float>(LocalBox.Min.Z) * S - 2.0f;
+		const FRotator YawRot(Rng.FRandRange(-4.0f, 4.0f), Rng.FRandRange(0.0f, 360.0f), Rng.FRandRange(-4.0f, 4.0f));
+		ISM->AddInstance(FTransform(YawRot, FVector(PX, PY, GroundZ), FVector(S)));
+	}
+
+	return ISM;
 }
 
 void FGTAMeshHelper::BuildAntiqueVisual(AActor* Owner, USceneComponent* Parent, const FString& AntiqueId, float UniformScale)

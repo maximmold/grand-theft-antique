@@ -4,6 +4,8 @@
 #include "GameFramework/Character.h"
 #include "PappyCharacter.generated.h"
 
+class UAnimInstance;
+class UAnimSequence;
 class USpringArmComponent;
 class UCameraComponent;
 class USceneComponent;
@@ -21,9 +23,30 @@ class GRANDTHEFTANTIQUE_API APappyCharacter : public ACharacter
 public:
 	APappyCharacter();
 
-	/** Optional custom SkeletalMesh asset (e.g., from Meshy/Blender). When assigned, hides the procedural rig and renders this mesh. */
+	/** Optional MetaHuman Actor Blueprint (auto-discovered from Content/CustomAssets/Pappy/ or Content/MetaHumans/Pappy/). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TSubclassOf<AActor> CustomMetaHumanActorClass;
+
+	/** Optional custom SkeletalMesh asset (e.g., from Meshy + Mixamo). Auto-discovered from Content/CustomAssets/Pappy/ if unset! */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
 	TObjectPtr<USkeletalMesh> CustomPappyMesh;
+
+	/** Optional Animation Blueprint for CustomPappyMesh (auto-discovered from Content/CustomAssets/Pappy/ if unset). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TSubclassOf<UAnimInstance> CustomAnimBlueprintClass;
+
+	/** Optional Mixamo/custom Idle, Walk, Run, and Crouch AnimSequences (auto-played without needing an AnimBlueprint!). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TObjectPtr<UAnimSequence> CustomIdleAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TObjectPtr<UAnimSequence> CustomWalkAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TObjectPtr<UAnimSequence> CustomRunAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pappy|Custom 3D Assets")
+	TObjectPtr<UAnimSequence> CustomCrouchAnim;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Pappy|Cooldowns")
 	float DonutCooldown = 0.0f;
@@ -161,6 +184,13 @@ private:
 	int32 CachedUnbankedCount = -1;
 	FString CachedTopAntiqueId;
 
+	// Spawned MetaHuman visual child actor & zero-AnimBP Mixamo animation state
+	UPROPERTY()
+	TObjectPtr<AActor> SpawnedMetaHumanActor;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> LastPlayedCustomAnim;
+
 	// Input handlers
 	void MoveForward(float Value);
 	void MoveRight(float Value);
@@ -183,6 +213,7 @@ private:
 	// Rig construction & runtime helpers
 	void BuildProceduralPappyRig();
 	void UpdateProceduralAnimations(float DeltaSeconds);
+	void UpdateCustomPappyAnimation();
 	void UpdateCameraSettings(float DeltaSeconds, bool bSnapPitch = false);
 	void SyncCarriedAntiqueVisual();
 	void PollMenuShortcutKeys();

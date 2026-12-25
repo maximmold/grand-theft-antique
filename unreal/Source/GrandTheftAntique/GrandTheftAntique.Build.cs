@@ -14,6 +14,7 @@ public class GrandTheftAntique : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
+			"AssetRegistry",
 			"UMG",
 			"Slate",
 			"SlateCore",
