@@ -79,15 +79,15 @@ AVintageVWVehicle::AVintageVWVehicle()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	// Root collision box with BlockAllDynamic for smooth sweep-based driving
+	// Root collision box with 26cm ground clearance under ChassisRoot so sweeps never snag on floors or low curbs
 	CollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CollisionBox"));
-	CollisionBox->InitBoxExtent(FVector(225.0f, 92.0f, 96.0f));
+	CollisionBox->InitBoxExtent(FVector(225.0f, 92.0f, 70.0f));
 	CollisionBox->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	CollisionBox->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	CollisionBox->SetSimulatePhysics(false);
 	RootComponent = CollisionBox;
 
-	// ChassisRoot sits at exact ground contact Z=0
+	// ChassisRoot sits at exact ground contact Z=0 (26cm below CollisionBox bottom for clean tire clearance!)
 	ChassisRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ChassisRoot"));
 	ChassisRoot->SetupAttachment(RootComponent);
 	ChassisRoot->SetRelativeLocation(FVector(0.0f, 0.0f, -96.0f));
@@ -235,7 +235,8 @@ void AVintageVWVehicle::BuildVisuals()
 		FrontAxleX = 124.0f;
 		RearAxleX = -118.0f;
 		TrackHalfY = bIsBaja ? 84.0f : 75.0f;
-		CollisionBox->SetBoxExtent(FVector(205.0f, bIsBaja ? 92.0f : 84.0f, CollisionHalfHeight));
+		// Keep bottom of CollisionBox 26cm above tire contact so sweeps never snag on valley floor or low curbs
+		CollisionBox->SetBoxExtent(FVector(205.0f, bIsBaja ? 92.0f : 84.0f, FMath::Max(38.0f, CollisionHalfHeight - 26.0f)));
 		RoofCargoRoot->SetRelativeLocation(FVector(-18.0f, 0.0f, bIsBaja ? 168.0f : 158.0f));
 		HeadlightLeft->SetRelativeLocation(FVector(184.0f, -58.0f, bIsBaja ? 82.0f : 72.0f));
 		HeadlightRight->SetRelativeLocation(FVector(184.0f, 58.0f, bIsBaja ? 82.0f : 72.0f));
@@ -247,7 +248,8 @@ void AVintageVWVehicle::BuildVisuals()
 		FrontAxleX = 136.0f;
 		RearAxleX = -128.0f;
 		TrackHalfY = 84.0f;
-		CollisionBox->SetBoxExtent(FVector(226.0f, 94.0f, CollisionHalfHeight));
+		// Keep bottom of CollisionBox 26cm above tire contact so sweeps never snag on valley floor or low curbs
+		CollisionBox->SetBoxExtent(FVector(226.0f, 94.0f, FMath::Max(44.0f, CollisionHalfHeight - 26.0f)));
 		RoofCargoRoot->SetRelativeLocation(FVector(bIsWesty ? -88.0f : -16.0f, 0.0f, bIsWesty ? 202.0f : 198.0f));
 		HeadlightLeft->SetRelativeLocation(FVector(222.0f, -58.0f, 68.0f));
 		HeadlightRight->SetRelativeLocation(FVector(222.0f, 58.0f, 68.0f));
@@ -1201,7 +1203,7 @@ void AVintageVWVehicle::UpdateDrivingAndSuspension(float DeltaSeconds)
 		AddActorWorldRotation(FRotator(0.0f, DeltaYaw, 0.0f), false);
 	}
 
-	// Sweep-based forward movement with wall sliding (never clips through buildings!)
+	// Sweep-based forward movement with auto-depenetration, curb/floor tolerance & wall sliding (never gets stuck!)
 	if (AbsSpeed > 1.0f)
 	{
 		FVector MoveDelta = GetActorForwardVector() * CurrentSpeedCm * SafeDt;
@@ -1212,8 +1214,46 @@ void AVintageVWVehicle::UpdateDrivingAndSuspension(float DeltaSeconds)
 
 		if (MoveHit.bBlockingHit)
 		{
+			if (MoveHit.bStartPenetrating)
+			{
+				// Auto-depenetrate cleanly if wedged against a corner, curb, or ground seam, then retry move
+				FVector PushDir = MoveHit.Normal;
+				const float PushDist = FMath::Max(MoveHit.PenetrationDepth, 2.0f) + 4.0f;
+				if (PushDir.Z > 0.5f)
+				{
+					AddActorWorldOffset(FVector(0.0f, 0.0f, PushDist), false);
+				}
+				else
+				{
+					PushDir.Z = 0.0f;
+					if (!PushDir.Normalize())
+					{
+						PushDir = -GetActorForwardVector();
+						PushDir.Z = 0.0f;
+						PushDir.Normalize();
+					}
+					AddActorWorldOffset(PushDir * PushDist, false);
+				}
+				MoveHit.Reset();
+				AddActorWorldOffset(MoveDelta, true, &MoveHit);
+			}
+			else if (MoveHit.ImpactNormal.Z > 0.65f)
+			{
+				// Grazed a shallow floor/curb ramp rather than a vertical wall: step cleanly up and finish move!
+				const float Remaining = FMath::Clamp(1.0f - MoveHit.Time, 0.0f, 1.0f);
+				AddActorWorldOffset(FVector(0.0f, 0.0f, 6.0f), false);
+				if (Remaining > 0.01f)
+				{
+					AddActorWorldOffset(MoveDelta * Remaining, true);
+				}
+				MoveHit.bBlockingHit = false;
+			}
+		}
+
+		if (MoveHit.bBlockingHit)
+		{
 			const float ImpactDot = FMath::Abs(FVector::DotProduct(GetActorForwardVector(), MoveHit.ImpactNormal));
-			const float Remaining = 1.0f - MoveHit.Time;
+			const float Remaining = FMath::Clamp(1.0f - MoveHit.Time, 0.0f, 1.0f);
 			if (Remaining > 0.01f)
 			{
 				FVector SlideDelta = FVector::VectorPlaneProject(MoveDelta * Remaining, MoveHit.ImpactNormal);
@@ -1252,8 +1292,10 @@ void AVintageVWVehicle::UpdateDrivingAndSuspension(float DeltaSeconds)
 		if (World->LineTraceSingleByChannel(GroundHit, TraceStart, TraceEnd, ECC_Visibility, Params))
 		{
 			const float TargetZ = GroundHit.ImpactPoint.Z + CollisionHalfHeight;
-			const float NewZ = FMath::FInterpTo(CurLoc.Z, TargetZ, SafeDt, 18.0f);
-			if (FMath::Abs(NewZ - CurLoc.Z) > 0.05f)
+			const float NewZ = (CurLoc.Z < TargetZ)
+				? TargetZ
+				: FMath::FInterpTo(CurLoc.Z, TargetZ, SafeDt, 18.0f);
+			if (FMath::Abs(NewZ - CurLoc.Z) > 0.01f)
 			{
 				SetActorLocation(FVector(CurLoc.X, CurLoc.Y, NewZ), false);
 			}
@@ -1261,8 +1303,8 @@ void AVintageVWVehicle::UpdateDrivingAndSuspension(float DeltaSeconds)
 			// Conform gently to hill slope normals
 			const FVector Fwd = GetActorForwardVector();
 			const FVector Right = GetActorRightVector();
-			const float SlopePitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(-FVector::DotProduct(Fwd, GroundHit.ImpactNormal), -0.4f, 0.4f))), -18.0f, 18.0f);
-			const float SlopeRoll = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(Right, GroundHit.ImpactNormal), -0.4f, 0.4f))), -16.0f, 16.0f);
+			const float SlopePitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(-FVector::DotProduct(Fwd, GroundHit.ImpactNormal), -0.4f, 0.4f))), -14.0f, 14.0f);
+			const float SlopeRoll = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(Right, GroundHit.ImpactNormal), -0.4f, 0.4f))), -12.0f, 12.0f);
 
 			FRotator CurRot = GetActorRotation();
 			CurRot.Pitch = FMath::FInterpTo(CurRot.Pitch, SlopePitch, SafeDt, 8.0f);

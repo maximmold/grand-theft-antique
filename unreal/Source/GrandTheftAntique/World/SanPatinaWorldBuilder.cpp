@@ -1438,61 +1438,61 @@ void ASanPatinaWorldBuilder::SpawnVintageVWFleet()
 		{ TEXT("vw_bus_65_kombi"), TEXT("'65 Split-Window VW Bus (\"Turquoise Titan\")"),
 		  false, false, false, false,
 		  FLinearColor(0.14f, 0.58f, 0.62f), FLinearColor(0.95f, 0.93f, 0.86f),
-		  FVector(-25400.0f, -900.0f, 30.0f), 15.0f },
+		  FVector(-25400.0f, -900.0f, 100.0f), 15.0f },
 
 		// 2. '71 Super Beetle Convertible at Homestead Barn
 		{ TEXT("vw_bug_71_convertible"), TEXT("'71 Super Beetle Convertible"),
 		  true, false, false, false,
 		  FLinearColor(0.94f, 0.72f, 0.16f), FLinearColor(0.95f, 0.93f, 0.86f),
-		  FVector(-24200.0f, -2300.0f, 30.0f), 90.0f },
+		  FVector(-24200.0f, -2300.0f, 100.0f), 90.0f },
 
 		// 3. '67 Chrome-Bumper VW Bug ("Cherry Bomb") at Pappy's Shop
 		{ TEXT("vw_bug_67_chrome"), TEXT("'67 Chrome-Bumper VW Bug (\"Cherry Bomb\")"),
 		  true, false, false, false,
 		  FLinearColor(0.78f, 0.11f, 0.14f), FLinearColor(0.96f, 0.94f, 0.90f),
-		  FVector(-2800.0f, 2900.0f, 30.0f), -90.0f },
+		  FVector(-2800.0f, 2900.0f, 100.0f), -90.0f },
 
 		// 4. '74 Bay-Window Westy Camper at Old Town Maplewood
 		{ TEXT("vw_bus_74_westy"), TEXT("'74 Bay-Window Westy Camper"),
 		  false, false, false, true,
 		  FLinearColor(0.88f, 0.44f, 0.12f), FLinearColor(0.96f, 0.94f, 0.88f),
-		  FVector(1600.0f, -2000.0f, 30.0f), 180.0f },
+		  FVector(1600.0f, -2000.0f, 100.0f), 180.0f },
 
 		// 5. '63 Sunroof Ragtop VW Bug at Bayside Swap Meet
 		{ TEXT("vw_bug_63_ragtop"), TEXT("'63 Sunroof Ragtop VW Bug"),
 		  true, false, false, false,
 		  FLinearColor(0.30f, 0.66f, 0.48f), FLinearColor(0.95f, 0.93f, 0.86f),
-		  FVector(27500.0f, 2200.0f, 30.0f), 0.0f },
+		  FVector(27500.0f, 2200.0f, 100.0f), 0.0f },
 
 		// 6. '73 Sunburst Baja Bug at Bayside Beach
 		{ TEXT("vw_bug_73_baja"), TEXT("'73 Sunburst Baja Bug"),
 		  true, true, false, false,
 		  FLinearColor(0.96f, 0.56f, 0.10f), FLinearColor(0.18f, 0.19f, 0.22f),
-		  FVector(29000.0f, 3800.0f, 30.0f), -35.0f },
+		  FVector(29000.0f, 3800.0f, 100.0f), -35.0f },
 
 		// 7. '62 23-Window Samba Microbus at Bayside Pier
 		{ TEXT("vw_bus_62_samba"), TEXT("'62 23-Window Samba Microbus"),
 		  false, false, true, false,
 		  FLinearColor(0.76f, 0.15f, 0.16f), FLinearColor(0.96f, 0.94f, 0.86f),
-		  FVector(30500.0f, 1200.0f, 30.0f), -10.0f },
+		  FVector(30500.0f, 1200.0f, 100.0f), -10.0f },
 
 		// 8. '59 Single-Cab VW Transporter Pickup at Gilded Hills
 		{ TEXT("vw_bus_59_singlecab"), TEXT("'59 Single-Cab VW Transporter Pickup"),
 		  false, false, false, false,
 		  FLinearColor(0.24f, 0.46f, 0.64f), FLinearColor(0.94f, 0.92f, 0.84f),
-		  FVector(11500.0f, -11000.0f, 30.0f), 0.0f },
+		  FVector(11500.0f, -11000.0f, 100.0f), 0.0f },
 
 		// 9. '69 Vintage Coastal VW Cruiser at Maplewood Diner
 		{ TEXT("vw_bug_69_cruiser"), TEXT("'69 Vintage Coastal VW Cruiser"),
 		  true, false, false, false,
 		  FLinearColor(0.20f, 0.64f, 0.84f), FLinearColor(0.96f, 0.95f, 0.90f),
-		  FVector(4200.0f, 2600.0f, 30.0f), -135.0f },
+		  FVector(4200.0f, 2600.0f, 100.0f), -135.0f },
 
 		// 10. '55 Oval-Window Cave VW Bug inside Whispering Hollow Cavern
 		{ TEXT("vw_bug_55_cave"), TEXT("'55 Oval-Window Cave VW Bug"),
 		  true, false, false, false,
 		  FLinearColor(0.56f, 0.52f, 0.46f), FLinearColor(0.84f, 0.82f, 0.76f),
-		  FVector(-1400.0f, -31200.0f, -5970.0f), -70.0f }
+		  FVector(-1400.0f, -31200.0f, -5920.0f), -70.0f }
 	};
 
 	for (const FVWSpawnDef& V : Fleet)
