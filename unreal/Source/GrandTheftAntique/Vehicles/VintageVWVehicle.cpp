@@ -1085,6 +1085,29 @@ void AVintageVWVehicle::Tick(float DeltaSeconds)
 		SyncRoofRackCargo();
 		UpdateCamera(DeltaSeconds, false);
 		PollMenuShortcutKeys();
+
+		// Automatically brighten vintage VW headlights at dusk/night or inside Whispering Hollow Cavern!
+		if (const AGTAGameState* GS = GetGTAGameState())
+		{
+			const bool bInCavern = GS->CurrentZone.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase);
+			const float NightFactor = bInCavern ? 1.0f : GS->GetNightBlendAlpha();
+			const float BeamIntensity = FMath::Lerp(4500.0f, 28000.0f, NightFactor);
+			if (HeadlightLeft)
+			{
+				HeadlightLeft->SetVisibility(bInCavern || NightFactor > 0.12f);
+				HeadlightLeft->SetIntensity(BeamIntensity);
+			}
+			if (HeadlightRight)
+			{
+				HeadlightRight->SetVisibility(bInCavern || NightFactor > 0.12f);
+				HeadlightRight->SetIntensity(BeamIntensity);
+			}
+			if (HeadlightLensMat)
+			{
+				const float Glow = FMath::Lerp(1.2f, 5.2f, NightFactor);
+				HeadlightLensMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f * Glow, 0.93f * Glow, 0.70f * Glow, 1.0f));
+			}
+		}
 	}
 }
 
@@ -1520,6 +1543,7 @@ void AVintageVWVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInputCo
 	PlayerInputComponent->BindAction(TEXT("ChillTea"), IE_Pressed, this, &AVintageVWVehicle::HandleChillTea);
 	PlayerInputComponent->BindAction(TEXT("ToggleMenu"), IE_Pressed, this, &AVintageVWVehicle::HandleToggleMenu);
 	PlayerInputComponent->BindAction(TEXT("CycleCamera"), IE_Pressed, this, &AVintageVWVehicle::HandleCycleCamera);
+	PlayerInputComponent->BindAction(TEXT("SkipTime"), IE_Pressed, this, &AVintageVWVehicle::HandleSkipTime);
 	PlayerInputComponent->BindAction(TEXT("AcceptTitle"), IE_Pressed, this, &AVintageVWVehicle::HandleAcceptTitle);
 }
 
@@ -1691,6 +1715,14 @@ void AVintageVWVehicle::HandleCycleCamera()
 	{
 		GS->ShowToast(TEXT("VEHICLE CAMERA"),
 			FString::Printf(TEXT("Switched to %s View"), GVWCameraPresets[CameraModeIndex].Name), 2.0f);
+	}
+}
+
+void AVintageVWVehicle::HandleSkipTime()
+{
+	if (AGTAGameState* GS = GetGTAGameState())
+	{
+		GS->SkipTimeOfDay(3.0f);
 	}
 }
 

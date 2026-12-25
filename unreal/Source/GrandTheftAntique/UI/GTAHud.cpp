@@ -263,9 +263,9 @@ void AGTAHud::DrawTitleScreen(float W, float H, float S, UFont* LargeFont, UFont
 		{ TEXT("[Q] Glazed Donuts"), TEXT("Distract HOA Golf Cart Patrols") },
 		{ TEXT("[R] Dad Charm"), TEXT("Talk Down 1 Polite Heat Star") },
 		{ TEXT("[T] Chill Tea"), TEXT("Sip Licensed Herb Tea (-2 Stars)") },
-		{ TEXT("[Tab] Dash Radio"), TEXT("Cycle 3 San Patina Radio Stations") },
-		{ TEXT("[M] Pappy's Menu"), TEXT("Shop, Farm Stand, Journal & Stats") },
-		{ TEXT("[1] - [9] in Menu"), TEXT("Restore, Sell, Curate & Level Up") }
+		{ TEXT("[Tab] Brit-Rock Radio"), TEXT("Cycle 1960s Stations / Mute") },
+		{ TEXT("[N] Time of Day"), TEXT("Skip Ahead 3 Hours (Day/Night)") },
+		{ TEXT("[M] Pappy's Menu"), TEXT("Shop, Farm Stand, Journal & Stats") }
 	};
 
 	for (int32 i = 0; i < LeftControls.Num(); ++i)
@@ -301,19 +301,21 @@ void AGTAHud::DrawTitleScreen(float W, float H, float S, UFont* LargeFont, UFont
 void AGTAHud::DrawTopLeftPanel(const AGTAGameState* GS, float W, float H, float S, UFont* LargeFont, UFont* MedFont, UFont* SmallFont)
 {
 	const float Pad = 22.0f * S;
-	const float PanelW = 500.0f * S;
-	const float PanelH = 178.0f * S;
+	const float PanelW = 540.0f * S;
+	const float PanelH = 182.0f * S;
 	DrawPanel(Pad, Pad, PanelW, PanelH, PanelBg, GoldBorder, 2.0f * S);
 
 	float Y = Pad + 12.0f * S;
 	const float X = Pad + 16.0f * S;
 
 	DrawShadowText(TEXT("GRAND THEFT ANTIQUE — PAPPY"), X, Y, LargeFont, GoldText, 1.12f * S, false);
+	const FString ClockStr = FString::Printf(TEXT("Day %d  •  %s (%s)"), GS->HomesteadDay, *GS->GetFormattedTimeOfDay(), *GS->GetTimePeriodLabel());
+	DrawShadowText(ClockStr, X + 286.0f * S, Y + 5.0f * S, SmallFont, GS->IsNightTime() ? TurquoiseText : GoldText, 0.92f * S, false);
 	Y += 32.0f * S;
 
-	const FString DistrictLine = FString::Printf(TEXT("%s  •  Day %d [%s]"),
-		*GS->CurrentDistrictName, GS->HomesteadDay, *GS->CurrentZone);
-	DrawShadowText(DistrictLine, X, Y, MedFont, TurquoiseText, 0.96f * S, false);
+	const FString DistrictLine = FString::Printf(TEXT("%s  •  [%s]  •  [N] Time"),
+		*GS->CurrentDistrictName, *GS->CurrentZone);
+	DrawShadowText(DistrictLine, X, Y, MedFont, TurquoiseText, 0.94f * S, false);
 	Y += 28.0f * S;
 
 	// Dynamic mission text

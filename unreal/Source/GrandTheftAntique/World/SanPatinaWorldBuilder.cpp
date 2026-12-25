@@ -26,6 +26,9 @@ ASanPatinaWorldBuilder::ASanPatinaWorldBuilder()
 
 	WorldRoot = CreateDefaultSubobject<USceneComponent>(TEXT("WorldRoot"));
 	RootComponent = WorldRoot;
+
+	NightSkyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("NightSkyRoot"));
+	NightSkyRoot->SetupAttachment(WorldRoot);
 }
 
 void ASanPatinaWorldBuilder::BeginPlay()
@@ -43,6 +46,7 @@ void ASanPatinaWorldBuilder::BeginPlay()
 	SpawnVintageVWFleet();
 
 	ApplyZoneAtmosphere(TEXT("OVERWORLD"));
+	UpdateDayNightCycle(9.5f, 0.0f, TEXT("OVERWORLD"));
 }
 
 void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
@@ -56,7 +60,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	// 1. Golden-hour warm Directional Sun Light (Lumen GI + Sky Atmosphere Sun)
+	// 1. Dynamic Moving Sun Directional Light (drives UE5 SkyAtmosphere & VolumetricClouds across 24 hours!)
 	SunLight = World->SpawnActor<ADirectionalLight>(
 		ADirectionalLight::StaticClass(),
 		FVector(0.0f, 0.0f, 6000.0f),
@@ -67,10 +71,27 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
 		{
 			DirComp->SetMobility(EComponentMobility::Movable);
-			DirComp->SetIntensity(9.0f);
-			DirComp->SetLightColor(FLinearColor(1.0f, 0.87f, 0.68f));
+			DirComp->SetIntensity(9.5f);
+			DirComp->SetLightColor(FLinearColor(1.0f, 0.90f, 0.74f));
 			DirComp->bEnableLightShaftOcclusion = true;
 			DirComp->SetAtmosphereSunLight(true);
+		}
+	}
+
+	// 1b. Dedicated Cool Silver-Blue Blue Ridge Moonlight (fades in smoothly at dusk while Sun drops below horizon!)
+	MoonLight = World->SpawnActor<ADirectionalLight>(
+		ADirectionalLight::StaticClass(),
+		FVector(0.0f, 0.0f, 6000.0f),
+		FRotator(-38.0f, -132.0f, 0.0f),
+		SpawnParams);
+	if (MoonLight)
+	{
+		if (UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
+		{
+			MoonComp->SetMobility(EComponentMobility::Movable);
+			MoonComp->SetIntensity(0.0f);
+			MoonComp->SetLightColor(FLinearColor(0.50f, 0.64f, 0.94f));
+			MoonComp->SetAtmosphereSunLight(false);
 		}
 	}
 
@@ -105,7 +126,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		FRotator::ZeroRotator,
 		SpawnParams);
 
-	// 5. Dynamic Exponential Height Fog (golden valley haze <-> dark mystical teal cavern mist)
+	// 5. Dynamic Exponential Height Fog (morning valley haze <-> sunset glow <-> moonlit midnight mist <-> cavern teal)
 	HeightFog = World->SpawnActor<AExponentialHeightFog>(
 		AExponentialHeightFog::StaticClass(),
 		FVector(0.0f, 0.0f, 200.0f),
@@ -116,10 +137,10 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
 		{
 			FogComp->SetMobility(EComponentMobility::Movable);
-			FogComp->SetFogDensity(0.013f);
+			FogComp->SetFogDensity(0.012f);
 			FogComp->SetFogHeightFalloff(0.18f);
 			FogComp->SetStartDistance(2200.0f);
-			FogComp->SetFogInscatteringColor(FLinearColor(0.90f, 0.75f, 0.54f));
+			FogComp->SetFogInscatteringColor(FLinearColor(0.90f, 0.78f, 0.58f));
 		}
 	}
 
@@ -137,6 +158,35 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		PostProcessVolume->Settings.bOverride_AutoExposureBias = true;
 		PostProcessVolume->Settings.AutoExposureBias = 0.15f;
 	}
+
+	// 7. Glowing Harvest Moon & 140 Starry Night Sky Dome (auto-revealed at twilight & starry night!)
+	if (NightSkyRoot)
+	{
+		UMaterialInstanceDynamic* MoonMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.96f, 0.84f), 6.5f);
+		UMaterialInstanceDynamic* StarBrightMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.96f, 0.98f, 1.0f), 8.0f);
+		UMaterialInstanceDynamic* StarWarmMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.90f, 0.72f), 6.5f);
+
+		// Large glowing Harvest Moon floating high above the Blue Ridge horizon
+		FGTAMeshHelper::AddSphere(this, NightSkyRoot, 2200.0f, FVector(38000.0f, -34000.0f, 38000.0f), FVector::OneVector, MoonMat);
+
+		FRandomStream StarRng(19670704);
+		for (int32 i = 0; i < 140; ++i)
+		{
+			const float Azimuth = StarRng.FRandRange(0.0f, TWO_PI);
+			const float Dist = StarRng.FRandRange(18000.0f, 82000.0f);
+			const float ElevZ = StarRng.FRandRange(34000.0f, 58000.0f);
+			const float Rad = StarRng.FRandRange(95.0f, 220.0f);
+			FGTAMeshHelper::AddSphere(
+				this,
+				NightSkyRoot,
+				Rad,
+				FVector(-4000.0f + FMath::Cos(Azimuth) * Dist, -6000.0f + FMath::Sin(Azimuth) * Dist, ElevZ),
+				FVector::OneVector,
+				(i % 3 == 0) ? StarWarmMat : StarBrightMat);
+		}
+		NightSkyRoot->SetVisibility(false, true);
+		bNightSkyVisible = false;
+	}
 }
 
 void ASanPatinaWorldBuilder::ApplyZoneAtmosphere(const FString& ZoneName)
@@ -144,57 +194,39 @@ void ASanPatinaWorldBuilder::ApplyZoneAtmosphere(const FString& ZoneName)
 	const bool bIsCavern = ZoneName.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase);
 	const bool bIsSanctuary = ZoneName.Equals(TEXT("SANCTUARY"), ESearchCase::IgnoreCase);
 
-	if (SunLight)
+	if (bIsCavern)
 	{
-		if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
+		if (SunLight)
 		{
-			if (bIsCavern)
+			if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
 			{
 				DirComp->SetIntensity(0.25f);
 				DirComp->SetLightColor(FLinearColor(0.20f, 0.48f, 0.56f));
 			}
-			else if (bIsSanctuary)
+		}
+		if (MoonLight)
+		{
+			if (UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
 			{
-				SunLight->SetActorRotation(FRotator(-34.0f, 48.0f, 0.0f));
-				DirComp->SetIntensity(10.0f);
-				DirComp->SetLightColor(FLinearColor(1.0f, 0.91f, 0.72f));
-			}
-			else
-			{
-				SunLight->SetActorRotation(FRotator(-28.0f, 38.0f, 0.0f));
-				DirComp->SetIntensity(9.0f);
-				DirComp->SetLightColor(FLinearColor(1.0f, 0.87f, 0.68f));
+				MoonComp->SetIntensity(0.0f);
 			}
 		}
-	}
-
-	if (SkyLight)
-	{
-		if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
+		if (NightSkyRoot)
 		{
-			if (bIsCavern)
+			NightSkyRoot->SetVisibility(false, true);
+			bNightSkyVisible = false;
+		}
+		if (SkyLight)
+		{
+			if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
 			{
 				SkyComp->SetIntensity(0.14f);
 				SkyComp->SetLightColor(FLinearColor(0.14f, 0.36f, 0.42f));
 			}
-			else if (bIsSanctuary)
-			{
-				SkyComp->SetIntensity(1.25f);
-				SkyComp->SetLightColor(FLinearColor(1.0f, 0.96f, 0.88f));
-			}
-			else
-			{
-				SkyComp->SetIntensity(1.15f);
-				SkyComp->SetLightColor(FLinearColor(1.0f, 0.95f, 0.86f));
-			}
 		}
-	}
-
-	if (HeightFog)
-	{
-		if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
+		if (HeightFog)
 		{
-			if (bIsCavern)
+			if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
 			{
 				HeightFog->SetActorLocation(FVector(0.0f, -33500.0f, -5800.0f));
 				FogComp->SetFogDensity(0.052f);
@@ -202,29 +234,146 @@ void ASanPatinaWorldBuilder::ApplyZoneAtmosphere(const FString& ZoneName)
 				FogComp->SetStartDistance(260.0f);
 				FogComp->SetFogInscatteringColor(FLinearColor(0.05f, 0.24f, 0.29f));
 			}
-			else if (bIsSanctuary)
-			{
-				HeightFog->SetActorLocation(FVector(0.0f, -48000.0f, 200.0f));
-				FogComp->SetFogDensity(0.011f);
-				FogComp->SetFogHeightFalloff(0.20f);
-				FogComp->SetStartDistance(1600.0f);
-				FogComp->SetFogInscatteringColor(FLinearColor(0.95f, 0.80f, 0.56f));
-			}
-			else
-			{
-				HeightFog->SetActorLocation(FVector(0.0f, 0.0f, 200.0f));
-				FogComp->SetFogDensity(0.013f);
-				FogComp->SetFogHeightFalloff(0.18f);
-				FogComp->SetStartDistance(2200.0f);
-				FogComp->SetFogInscatteringColor(FLinearColor(0.90f, 0.75f, 0.54f));
-			}
+		}
+		if (PostProcessVolume)
+		{
+			PostProcessVolume->Settings.BloomIntensity = 0.95f;
+			PostProcessVolume->Settings.AutoExposureBias = 0.42f;
+		}
+		return;
+	}
+
+	// Outdoor Overworld or Hidden Sanctuary: set fog origin and immediately apply current dynamic time-of-day lighting!
+	if (HeightFog)
+	{
+		HeightFog->SetActorLocation(bIsSanctuary ? FVector(0.0f, -48000.0f, 200.0f) : FVector(0.0f, 0.0f, 200.0f));
+	}
+	LastAppliedNightAlpha = -1.0f;
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AGTAGameState* GS = World->GetGameState<AGTAGameState>())
+		{
+			UpdateDayNightCycle(GS->TimeOfDayHours, GS->GetNightBlendAlpha(), ZoneName);
+		}
+	}
+}
+
+void ASanPatinaWorldBuilder::UpdateDayNightCycle(float TimeOfDayHours, float NightAlpha, const FString& ZoneName)
+{
+	if (ZoneName.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase))
+	{
+		return;
+	}
+
+	const bool bIsSanctuary = ZoneName.Equals(TEXT("SANCTUARY"), ESearchCase::IgnoreCase);
+	const float H = FMath::Fmod(FMath::Max(0.0f, TimeOfDayHours), 24.0f);
+
+	// Smooth 24-hour solar arc: 6:00 AM sunrise (0 deg), 12:00 PM noon (+68 deg), 6:00 PM sunset (0 deg), midnight (-68 deg)
+	const float SunAngleRad = ((H - 6.0f) / 24.0f) * TWO_PI;
+	const float SunElevDeg = FMath::Sin(SunAngleRad) * 68.0f;
+	const float DayProgress = FMath::Clamp((H - 6.0f) / 12.0f, 0.0f, 1.0f);
+	const float SunYawDeg = FMath::Lerp(-88.0f, 92.0f, DayProgress);
+
+	// 0 = sun at/below horizon, 1 = high midday sun; SunsetGlow peaks right near sunrise/sunset!
+	const float DayHeightAlpha = FMath::Clamp(SunElevDeg / 26.0f, 0.0f, 1.0f);
+	const float SunsetGlow = FMath::Clamp(1.0f - FMath::Abs(SunElevDeg - 4.0f) / 18.0f, 0.0f, 1.0f);
+
+	// 1. Orbit Sun DirectionalLight (drives UE5 SkyAtmosphere + VolumetricClouds automatically!)
+	if (SunLight)
+	{
+		// Negative pitch points light down toward terrain; positive pitch places sun below horizon for true night sky!
+		const float SunPitch = -SunElevDeg;
+		SunLight->SetActorRotation(FRotator(SunPitch, SunYawDeg, 0.0f));
+		if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
+		{
+			const float SunAbove = FMath::Clamp((SunElevDeg + 2.5f) / 10.0f, 0.0f, 1.0f);
+			const float PeakIntensity = bIsSanctuary ? 11.2f : 10.6f;
+			DirComp->SetIntensity(SunAbove * FMath::Lerp(3.2f, PeakIntensity, DayHeightAlpha));
+
+			const FLinearColor HorizonSun(1.0f, 0.46f, 0.20f, 1.0f);
+			const FLinearColor NoonSun(1.0f, 0.95f, 0.86f, 1.0f);
+			DirComp->SetLightColor(FMath::Lerp(HorizonSun, NoonSun, DayHeightAlpha));
 		}
 	}
 
+	// 2. Fade in silvery Blue Ridge Moonlight during night so scenery & chrome VWs shine beautifully
+	if (MoonLight)
+	{
+		if (UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
+		{
+			MoonComp->SetIntensity(NightAlpha * 1.85f);
+		}
+	}
+
+	// 3. Reveal Glowing Harvest Moon & 140 Stars smoothly once twilight deepens
+	const bool bShowStars = (NightAlpha > 0.25f);
+	if (NightSkyRoot && bShowStars != bNightSkyVisible)
+	{
+		NightSkyRoot->SetVisibility(bShowStars, true);
+		bNightSkyVisible = bShowStars;
+	}
+
+	// 4. Smoothly grade SkyLight ambient bounce (bright midday -> warm golden dusk -> atmospheric indigo night)
+	if (SkyLight)
+	{
+		if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
+		{
+			const FLinearColor DaySky(1.0f, 0.96f, 0.89f, 1.0f);
+			const FLinearColor DuskSky(0.98f, 0.68f, 0.48f, 1.0f);
+			const FLinearColor NightSky(0.28f, 0.38f, 0.64f, 1.0f);
+			const FLinearColor BaseCol = FMath::Lerp(DaySky, DuskSky, SunsetGlow * 0.75f);
+			SkyComp->SetLightColor(FMath::Lerp(BaseCol, NightSky, NightAlpha));
+			SkyComp->SetIntensity(FMath::Lerp(bIsSanctuary ? 1.28f : 1.18f, 0.56f, NightAlpha));
+		}
+	}
+
+	// 5. Smoothly grade ExponentialHeightFog valley mist
+	if (HeightFog)
+	{
+		if (UExponentialHeightFogComponent* FogComp = HeightFog->GetComponent())
+		{
+			const FLinearColor DayFog(0.84f, 0.86f, 0.82f, 1.0f);
+			const FLinearColor SunsetFog(0.96f, 0.56f, 0.34f, 1.0f);
+			const FLinearColor NightFog(0.09f, 0.14f, 0.26f, 1.0f);
+			const FLinearColor WarmFog = FMath::Lerp(DayFog, SunsetFog, SunsetGlow);
+			FogComp->SetFogInscatteringColor(FMath::Lerp(WarmFog, NightFog, NightAlpha));
+			FogComp->SetFogDensity(FMath::Lerp(bIsSanctuary ? 0.010f : 0.012f, 0.018f, NightAlpha));
+			FogComp->SetFogHeightFalloff(0.18f);
+			FogComp->SetStartDistance(FMath::Lerp(2200.0f, 1400.0f, NightAlpha));
+		}
+	}
+
+	// 6. Gentle PostProcess bloom & exposure boost at sunset/night so streetlamps & headlights sparkle
 	if (PostProcessVolume)
 	{
-		PostProcessVolume->Settings.BloomIntensity = bIsCavern ? 0.95f : (bIsSanctuary ? 0.72f : 0.65f);
-		PostProcessVolume->Settings.AutoExposureBias = bIsCavern ? 0.42f : (bIsSanctuary ? 0.18f : 0.15f);
+		PostProcessVolume->Settings.BloomIntensity = FMath::Lerp(0.62f, 0.92f, FMath::Max(NightAlpha, SunsetGlow * 0.6f));
+		PostProcessVolume->Settings.AutoExposureBias = FMath::Lerp(0.14f, 0.38f, NightAlpha);
+	}
+
+	// 7. Automatically fade Streetlamps, Farmhouse Porch Light & Cozy Lit Windows on at dusk and off at dawn!
+	if (FMath::Abs(NightAlpha - LastAppliedNightAlpha) > 0.015f)
+	{
+		LastAppliedNightAlpha = NightAlpha;
+		const float LampIntensity = FMath::Lerp(0.0f, 16500.0f, NightAlpha);
+		for (UPointLightComponent* Light : NightPointLights)
+		{
+			if (Light)
+			{
+				Light->SetVisibility(NightAlpha > 0.04f);
+				Light->SetIntensity(LampIntensity);
+			}
+		}
+
+		// Warm glowing window & streetlamp globe emissive tint
+		const float GlowBoost = FMath::Lerp(0.25f, 4.2f, NightAlpha);
+		const FLinearColor WindowCol(1.0f * (1.0f + GlowBoost), 0.84f * (1.0f + GlowBoost), 0.48f * (1.0f + GlowBoost), 1.0f);
+		for (UMaterialInstanceDynamic* Mat : NightLampMaterials)
+		{
+			if (Mat)
+			{
+				Mat->SetVectorParameterValue(TEXT("Color"), WindowCol);
+			}
+		}
 	}
 }
 
@@ -423,15 +572,17 @@ void ASanPatinaWorldBuilder::BuildDistrict1_Homestead()
 		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(78.0f, 8.0f, 8.0f), CP + FVector(0.0f, -26.0f, 6.0f), FRotator::ZeroRotator, PorchWoodMat);
 		FGTAMeshHelper::AddBox(this, WorldRoot, FVector(78.0f, 8.0f, 8.0f), CP + FVector(0.0f, 26.0f, 6.0f), FRotator::ZeroRotator, PorchWoodMat);
 	}
-	// Warm Porch Light
+	// Warm Porch Light (automatically brightens at dusk & night!)
+	NightLampMaterials.Add(WarmWindowMat);
 	if (UPointLightComponent* PorchLight = NewObject<UPointLightComponent>(this, TEXT("FarmhousePorchLight")))
 	{
 		PorchLight->SetLightColor(FLinearColor(1.0f, 0.80f, 0.45f));
-		PorchLight->SetIntensity(8500.0f);
-		PorchLight->SetAttenuationRadius(1800.0f);
+		PorchLight->SetIntensity(0.0f);
+		PorchLight->SetAttenuationRadius(2400.0f);
 		PorchLight->SetRelativeLocation(HousePos + FVector(840.0f, 0.0f, 355.0f));
 		PorchLight->SetupAttachment(WorldRoot);
 		PorchLight->RegisterComponent();
+		NightPointLights.Add(PorchLight);
 	}
 
 	// Farmhouse Porch Rest & Sweep Chore Station
@@ -1636,7 +1787,8 @@ void ASanPatinaWorldBuilder::AddShrubCluster(const FVector& Location, float Scal
 void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight)
 {
 	UMaterialInstanceDynamic* IronMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(0.15f, 0.17f, 0.19f));
-	UMaterialInstanceDynamic* BulbMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.88f, 0.58f), 2.8f);
+	UMaterialInstanceDynamic* BulbMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.88f, 0.58f), 0.35f);
+	NightLampMaterials.Add(BulbMat);
 
 	const float Rad = FMath::DegreesToRadians(YawDeg);
 	const FVector ArmDir(FMath::Cos(Rad), FMath::Sin(Rad), 0.0f);
@@ -1651,11 +1803,12 @@ void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg
 		if (UPointLightComponent* LampLight = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("StreetLampLight"))))
 		{
 			LampLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.50f));
-			LampLight->SetIntensity(7500.0f);
-			LampLight->SetAttenuationRadius(1800.0f);
+			LampLight->SetIntensity(0.0f);
+			LampLight->SetAttenuationRadius(2400.0f);
 			LampLight->SetRelativeLocation(GlobePos - FVector(0.0f, 0.0f, 35.0f));
 			LampLight->SetupAttachment(WorldRoot);
 			LampLight->RegisterComponent();
+			NightPointLights.Add(LampLight);
 		}
 	}
 }

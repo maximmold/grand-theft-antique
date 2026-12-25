@@ -42,6 +42,18 @@ void AGTAGameState::TickSystems(float DeltaSeconds)
 			}
 		}
 	}
+
+	// Dynamic 24-hour San Patina Day/Night Clock
+	if (!bTimeOfDayPaused && DayLengthRealSeconds > 1.0f)
+	{
+		const float HoursPerSecond = 24.0f / DayLengthRealSeconds;
+		TimeOfDayHours += DeltaSeconds * HoursPerSecond;
+		if (TimeOfDayHours >= 24.0f)
+		{
+			TimeOfDayHours = FMath::Fmod(TimeOfDayHours, 24.0f);
+			AdvanceNewDay(false);
+		}
+	}
 }
 
 void AGTAGameState::ShowToast(const FString& Title, const FString& Body, float Duration)
@@ -253,17 +265,84 @@ bool AGTAGameState::DrinkChillTea()
 	return true;
 }
 
-void AGTAGameState::AdvanceNewDay()
+void AGTAGameState::AdvanceNewDay(bool bResetToMorning)
 {
 	HomesteadDay++;
 	CompletedChoresToday.Empty();
 	bTrailerRummagedToday = false;
+	if (bResetToMorning)
+	{
+		TimeOfDayHours = 7.5f;
+	}
 	if (MuseumDailyIncome > 0)
 	{
 		CashBalance += MuseumDailyIncome;
 	}
-	ShowToast(FString::Printf(TEXT("GOOD MORNING — DAY %d!"), HomesteadDay),
+	ShowToast(FString::Printf(TEXT("DAY %d IN SAN PATINA!"), HomesteadDay),
 		FString::Printf(TEXT("Chores & Trailer restocked, watered crops matured, Museum paid +$%d!"), MuseumDailyIncome));
+}
+
+void AGTAGameState::SkipTimeOfDay(float HoursToAdd)
+{
+	TimeOfDayHours += HoursToAdd;
+	if (TimeOfDayHours >= 24.0f)
+	{
+		TimeOfDayHours = FMath::Fmod(TimeOfDayHours, 24.0f);
+		AdvanceNewDay(false);
+	}
+	ShowToast(
+		FString::Printf(TEXT("TIME OF DAY — %s"), *GetFormattedTimeOfDay()),
+		FString::Printf(TEXT("Day %d (%s) — Press [N] anytime to jump ahead 3 hours."), HomesteadDay, *GetTimePeriodLabel()),
+		3.0f);
+}
+
+FString AGTAGameState::GetFormattedTimeOfDay() const
+{
+	const float Wrapped = FMath::Fmod(FMath::Max(0.0f, TimeOfDayHours), 24.0f);
+	const int32 Hour24 = FMath::FloorToInt(Wrapped);
+	const int32 Minute = FMath::FloorToInt((Wrapped - static_cast<float>(Hour24)) * 60.0f);
+	const bool bIsPM = (Hour24 >= 12);
+	int32 Hour12 = Hour24 % 12;
+	if (Hour12 == 0)
+	{
+		Hour12 = 12;
+	}
+	return FString::Printf(TEXT("%d:%02d %s"), Hour12, Minute, bIsPM ? TEXT("PM") : TEXT("AM"));
+}
+
+FString AGTAGameState::GetTimePeriodLabel() const
+{
+	const float H = FMath::Fmod(FMath::Max(0.0f, TimeOfDayHours), 24.0f);
+	if (H >= 5.5f && H < 7.5f) return TEXT("Dawn");
+	if (H >= 7.5f && H < 11.5f) return TEXT("Morning");
+	if (H >= 11.5f && H < 16.0f) return TEXT("Afternoon");
+	if (H >= 16.0f && H < 18.2f) return TEXT("Golden Hour");
+	if (H >= 18.2f && H < 20.0f) return TEXT("Sunset Twilight");
+	return TEXT("Starry Night");
+}
+
+float AGTAGameState::GetNightBlendAlpha() const
+{
+	const float H = FMath::Fmod(FMath::Max(0.0f, TimeOfDayHours), 24.0f);
+	// Smooth dusk ramp 18:00 -> 19:45, full night 19:45 -> 05:15, smooth dawn ramp 05:15 -> 07:00
+	if (H >= 19.75f || H <= 5.25f)
+	{
+		return 1.0f;
+	}
+	if (H > 18.0f)
+	{
+		return FMath::SmoothStep(18.0f, 19.75f, H);
+	}
+	if (H < 7.0f)
+	{
+		return 1.0f - FMath::SmoothStep(5.25f, 7.0f, H);
+	}
+	return 0.0f;
+}
+
+bool AGTAGameState::IsNightTime() const
+{
+	return GetNightBlendAlpha() > 0.35f;
 }
 
 bool AGTAGameState::UpgradeStat(int32 StatIndex)

@@ -62,6 +62,7 @@ void AGTAGameMode::Tick(float DeltaSeconds)
 		GS->TickSystems(DeltaSeconds);
 		if (WorldBuilder)
 		{
+			WorldBuilder->UpdateDayNightCycle(GS->TimeOfDayHours, GS->GetNightBlendAlpha(), GS->CurrentZone);
 			if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(GetWorld(), 0))
 			{
 				GS->CurrentDistrictName = WorldBuilder->ResolveDistrictName(PlayerPawn->GetActorLocation(), GS->CurrentZone);

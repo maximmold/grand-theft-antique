@@ -204,6 +204,7 @@ private:
 	void HandleChillTea();
 	void HandleToggleMenu();
 	void HandleCycleCamera();
+	void HandleSkipTime();
 	void HandleAcceptTitle();
 
 	AGTAGameState* GetGTAGameState() const;

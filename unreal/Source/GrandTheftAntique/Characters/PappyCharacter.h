@@ -177,6 +177,7 @@ private:
 	void HandleToggleMenu();
 	void HandleCycleCamera();
 	void HandleRadioNext();
+	void HandleSkipTime();
 	void HandleAcceptTitle();
 
 	// Rig construction & runtime helpers
