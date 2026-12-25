@@ -23,3 +23,19 @@ Thumbs.db
 # Build outputs
 builds/
 dist/
+
+# Unreal Engine 5 generated build, cache, and packaged .exe outputs
+unreal/Binaries/
+unreal/Build/
+unreal/DerivedDataCache/
+unreal/Dist/
+unreal/Intermediate/
+unreal/Saved/
+unreal/.vs/
+unreal/.vscode/
+unreal/*.sln
+unreal/*.suo
+unreal/*.opensdf
+unreal/*.sdf
+unreal/*.VC.db
+unreal/*.VC.opendb

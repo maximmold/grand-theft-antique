@@ -18,8 +18,11 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 
 ASanPatinaWorldBuilder::ASanPatinaWorldBuilder()
 {
@@ -30,6 +33,18 @@ ASanPatinaWorldBuilder::ASanPatinaWorldBuilder()
 
 	NightSkyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("NightSkyRoot"));
 	NightSkyRoot->SetupAttachment(WorldRoot);
+
+	// Pin Engine BasicShapes & BasicShapeMaterial on the CDO so UE5's Cooker always bundles them in packaged Shipping .exe builds!
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (CubeFinder.Succeeded()) { CookedCubeMesh = CubeFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereFinder.Succeeded()) { CookedSphereMesh = SphereFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CylinderFinder.Succeeded()) { CookedCylinderMesh = CylinderFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeFinder(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	if (ConeFinder.Succeeded()) { CookedConeMesh = ConeFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (BasicMatFinder.Succeeded()) { CookedBasicShapeMaterial = BasicMatFinder.Object; }
 }
 
 void ASanPatinaWorldBuilder::BeginPlay()
