@@ -4,6 +4,12 @@ Every C++ system in **Grand Theft Antique** (`FGTACustomAssetResolver`, `ASanPat
 
 Anything left empty seamlessly falls back to the built-in sculpted procedural art, so you can upgrade **one category at a time** and hit **Play** right away.
 
+> **Ready-to-Upload Image-to-3D Studio Pack Included (`unreal/RawAssets/ImageTo3D/`):**
+> For **10× sharper 3D models** than text prompts alone, drag these 3 pure-white-background studio images straight into **Image-to-3D** on **Hyper3D Rodin (`hyper3d.ai`)** or **Meshy (`meshy.ai`)**:
+> 1. `unreal/RawAssets/ImageTo3D/vw_beetle_67_for_rodin.jpg` → export `.fbx`/`.glb` → drop into `Content/CustomAssets/Vehicles/Beetle/`
+> 2. `unreal/RawAssets/ImageTo3D/vw_bus_65_for_rodin.jpg` → export `.fbx`/`.glb` → drop into `Content/CustomAssets/Vehicles/Bus/`
+> 3. `unreal/RawAssets/ImageTo3D/pappy_a_pose_for_meshy.jpg` → export `.fbx` → auto-rig on **Mixamo.com** → drop `SK_Pappy` + `Idle`/`Walk`/`Run` FBXs into `Content/CustomAssets/Pappy/`
+
 ---
 
 ## Step 0 (1 Minute): Create the Drop-In Folders in Unreal Editor 5.9
