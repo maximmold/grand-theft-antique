@@ -137,6 +137,7 @@ AVintageVWVehicle::AVintageVWVehicle()
 	HeadlightLeft->SetInnerConeAngle(18.0f);
 	HeadlightLeft->SetOuterConeAngle(38.0f);
 	HeadlightLeft->SetRelativeRotation(FRotator(-6.0f, -2.0f, 0.0f));
+	HeadlightLeft->SetCastShadows(false);
 	HeadlightLeft->SetVisibility(false);
 
 	HeadlightRight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadlightRight"));
@@ -147,6 +148,7 @@ AVintageVWVehicle::AVintageVWVehicle()
 	HeadlightRight->SetInnerConeAngle(18.0f);
 	HeadlightRight->SetOuterConeAngle(38.0f);
 	HeadlightRight->SetRelativeRotation(FRotator(-6.0f, 2.0f, 0.0f));
+	HeadlightRight->SetCastShadows(false);
 	HeadlightRight->SetVisibility(false);
 
 	// Smooth chase camera with dynamic speed FOV
@@ -1091,21 +1093,26 @@ void AVintageVWVehicle::Tick(float DeltaSeconds)
 		{
 			const bool bInCavern = GS->CurrentZone.Equals(TEXT("CAVERN"), ESearchCase::IgnoreCase);
 			const float NightFactor = bInCavern ? 1.0f : GS->GetNightBlendAlpha();
-			const float BeamIntensity = FMath::Lerp(4500.0f, 28000.0f, NightFactor);
-			if (HeadlightLeft)
+			if (FMath::Abs(NightFactor - LastHeadlightNightFactor) > 0.015f)
 			{
-				HeadlightLeft->SetVisibility(bInCavern || NightFactor > 0.12f);
-				HeadlightLeft->SetIntensity(BeamIntensity);
-			}
-			if (HeadlightRight)
-			{
-				HeadlightRight->SetVisibility(bInCavern || NightFactor > 0.12f);
-				HeadlightRight->SetIntensity(BeamIntensity);
-			}
-			if (HeadlightLensMat)
-			{
-				const float Glow = FMath::Lerp(1.2f, 5.2f, NightFactor);
-				HeadlightLensMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f * Glow, 0.93f * Glow, 0.70f * Glow, 1.0f));
+				LastHeadlightNightFactor = NightFactor;
+				const float BeamIntensity = FMath::Lerp(4500.0f, 28000.0f, NightFactor);
+				const bool bHeadlightsOn = (bInCavern || NightFactor > 0.12f);
+				if (HeadlightLeft)
+				{
+					HeadlightLeft->SetVisibility(bHeadlightsOn);
+					HeadlightLeft->SetIntensity(BeamIntensity);
+				}
+				if (HeadlightRight)
+				{
+					HeadlightRight->SetVisibility(bHeadlightsOn);
+					HeadlightRight->SetIntensity(BeamIntensity);
+				}
+				if (HeadlightLensMat)
+				{
+					const float Glow = FMath::Lerp(1.2f, 5.2f, NightFactor);
+					HeadlightLensMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f * Glow, 0.93f * Glow, 0.70f * Glow, 1.0f));
+				}
 			}
 		}
 	}
@@ -1407,6 +1414,7 @@ void AVintageVWVehicle::EnterDriverSeat(APappyCharacter* Pappy)
 	ThrottleInput = 0.0f;
 	SteerInput = 0.0f;
 	TimeSinceMouseLook = 0.0f;
+	LastHeadlightNightFactor = -1.0f;
 
 	DriverVisualPivot->SetVisibility(true, true);
 	HeadlightLeft->SetVisibility(true);

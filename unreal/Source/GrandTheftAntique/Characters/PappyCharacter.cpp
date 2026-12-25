@@ -170,7 +170,7 @@ APappyCharacter::APappyCharacter()
 	CaveLanternLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.42f));
 	CaveLanternLight->SetIntensity(7500.0f);
 	CaveLanternLight->SetAttenuationRadius(1600.0f);
-	CaveLanternLight->SetCastShadows(true);
+	CaveLanternLight->SetCastShadows(false);
 	CaveLanternLight->SetVisibility(false);
 
 	LeftHipPivot = CreateDefaultSubobject<USceneComponent>(TEXT("LeftHipPivot"));

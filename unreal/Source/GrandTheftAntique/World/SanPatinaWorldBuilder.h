@@ -97,4 +97,6 @@ private:
 
 	bool bNightSkyVisible = false;
 	float LastAppliedNightAlpha = -1.0f;
+	float LastSunUpdateHour = -999.0f;
+	float LastSkyRecaptureHour = -999.0f;
 };

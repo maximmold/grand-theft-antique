@@ -115,6 +115,7 @@ AAntiquePickup::AAntiquePickup()
 	BeaconLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.28f));
 	BeaconLight->SetIntensity(2600.0f);
 	BeaconLight->SetAttenuationRadius(680.0f);
+	BeaconLight->SetCastShadows(false);
 	BeaconLight->SetRelativeLocation(FVector(0.0f, 0.0f, 85.0f));
 }
 
@@ -1067,6 +1068,7 @@ AHieroglyphPanel::AHieroglyphPanel()
 	GlowLight->SetLightColor(FLinearColor(1.0f, 0.74f, 0.26f));
 	GlowLight->SetIntensity(3200.0f);
 	GlowLight->SetAttenuationRadius(950.0f);
+	GlowLight->SetCastShadows(false);
 	GlowLight->SetRelativeLocation(FVector(110.0f, 0.0f, 160.0f));
 }
 
@@ -1295,6 +1297,7 @@ ACavePortal::ACavePortal()
 	PortalLight->SetLightColor(FLinearColor(0.24f, 0.84f, 0.88f));
 	PortalLight->SetIntensity(4400.0f);
 	PortalLight->SetAttenuationRadius(1250.0f);
+	PortalLight->SetCastShadows(false);
 	PortalLight->SetRelativeLocation(FVector(110.0f, 0.0f, 220.0f));
 }
 
@@ -1510,6 +1513,7 @@ ASanctuaryElder::ASanctuaryElder()
 	StaffCrystalLight->SetLightColor(FLinearColor(0.20f, 0.88f, 0.90f));
 	StaffCrystalLight->SetIntensity(2200.0f);
 	StaffCrystalLight->SetAttenuationRadius(700.0f);
+	StaffCrystalLight->SetCastShadows(false);
 	StaffCrystalLight->SetRelativeLocation(FVector(26.0f, 46.0f, 208.0f));
 	StaffCrystalLight->SetupAttachment(BodyRoot);
 }
@@ -1764,6 +1768,7 @@ AShopDropoffZone::AShopDropoffZone()
 	RingLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.24f));
 	RingLight->SetIntensity(3600.0f);
 	RingLight->SetAttenuationRadius(950.0f);
+	RingLight->SetCastShadows(false);
 	RingLight->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
 
 	ZoneLabel = CreateDefaultSubobject<UTextRenderComponent>(TEXT("ZoneLabel"));

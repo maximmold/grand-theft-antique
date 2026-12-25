@@ -12,6 +12,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -75,10 +76,12 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 			DirComp->SetLightColor(FLinearColor(1.0f, 0.90f, 0.74f));
 			DirComp->bEnableLightShaftOcclusion = true;
 			DirComp->SetAtmosphereSunLight(true);
+			DirComp->DynamicShadowDistanceMovableLight = 14000.0f;
+			DirComp->DynamicShadowCascades = 3;
 		}
 	}
 
-	// 1b. Dedicated Cool Silver-Blue Blue Ridge Moonlight (fades in smoothly at dusk while Sun drops below horizon!)
+	// 1b. Dedicated Cool Silver-Blue Blue Ridge Moonlight (shadow-free fill light so only SunLight pays directional shadow cost!)
 	MoonLight = World->SpawnActor<ADirectionalLight>(
 		ADirectionalLight::StaticClass(),
 		FVector(0.0f, 0.0f, 6000.0f),
@@ -92,6 +95,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 			MoonComp->SetIntensity(0.0f);
 			MoonComp->SetLightColor(FLinearColor(0.50f, 0.64f, 0.94f));
 			MoonComp->SetAtmosphereSunLight(false);
+			MoonComp->SetCastShadows(false);
 		}
 	}
 
@@ -102,7 +106,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		FRotator::ZeroRotator,
 		SpawnParams);
 
-	// 3. Real-Time Captured SkyLight for authentic UE5 Lumen sky bounce GI
+	// 3. On-demand Captured SkyLight for authentic UE5 Lumen sky bounce GI without per-frame D3D12 cubemap stall!
 	SkyLight = World->SpawnActor<ASkyLight>(
 		ASkyLight::StaticClass(),
 		FVector(0.0f, 0.0f, 4000.0f),
@@ -113,7 +117,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		if (USkyLightComponent* SkyComp = SkyLight->GetLightComponent())
 		{
 			SkyComp->SetMobility(EComponentMobility::Movable);
-			SkyComp->bRealTimeCapture = true;
+			SkyComp->bRealTimeCapture = false;
 			SkyComp->SetIntensity(1.15f);
 			SkyComp->RecaptureSky();
 		}
@@ -159,7 +163,7 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		PostProcessVolume->Settings.AutoExposureBias = 0.15f;
 	}
 
-	// 7. Glowing Harvest Moon & 140 Starry Night Sky Dome (auto-revealed at twilight & starry night!)
+	// 7. Glowing Harvest Moon & 140 Batched Stars (2 GPU draw calls total, zero shadows/MDF overhead!)
 	if (NightSkyRoot)
 	{
 		UMaterialInstanceDynamic* MoonMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.96f, 0.84f), 6.5f);
@@ -167,23 +171,37 @@ void ASanPatinaWorldBuilder::BuildLumenAtmosphere()
 		UMaterialInstanceDynamic* StarWarmMat = FGTAMeshHelper::CreateMaterial(this, FLinearColor(1.0f, 0.90f, 0.72f), 6.5f);
 
 		// Large glowing Harvest Moon floating high above the Blue Ridge horizon
-		FGTAMeshHelper::AddSphere(this, NightSkyRoot, 2200.0f, FVector(38000.0f, -34000.0f, 38000.0f), FVector::OneVector, MoonMat);
+		if (UStaticMeshComponent* MoonMesh = FGTAMeshHelper::AddSphere(this, NightSkyRoot, 2200.0f, FVector(38000.0f, -34000.0f, 38000.0f), FVector::OneVector, MoonMat))
+		{
+			MoonMesh->SetCastShadow(false);
+			MoonMesh->bAffectDistanceFieldLighting = false;
+			MoonMesh->bAffectDynamicIndirectLighting = false;
+		}
 
+		TArray<FVector> BrightPos; TArray<float> BrightRad;
+		TArray<FVector> WarmPos;   TArray<float> WarmRad;
 		FRandomStream StarRng(19670704);
 		for (int32 i = 0; i < 140; ++i)
 		{
 			const float Azimuth = StarRng.FRandRange(0.0f, TWO_PI);
 			const float Dist = StarRng.FRandRange(18000.0f, 82000.0f);
 			const float ElevZ = StarRng.FRandRange(34000.0f, 58000.0f);
-			const float Rad = StarRng.FRandRange(95.0f, 220.0f);
-			FGTAMeshHelper::AddSphere(
-				this,
-				NightSkyRoot,
-				Rad,
-				FVector(-4000.0f + FMath::Cos(Azimuth) * Dist, -6000.0f + FMath::Sin(Azimuth) * Dist, ElevZ),
-				FVector::OneVector,
-				(i % 3 == 0) ? StarWarmMat : StarBrightMat);
+			const float Rad = StarRng.FRandRange(115.0f, 240.0f);
+			const FVector Pos(-4000.0f + FMath::Cos(Azimuth) * Dist, -6000.0f + FMath::Sin(Azimuth) * Dist, ElevZ);
+			if (i % 3 == 0)
+			{
+				WarmPos.Add(Pos);
+				WarmRad.Add(Rad);
+			}
+			else
+			{
+				BrightPos.Add(Pos);
+				BrightRad.Add(Rad);
+			}
 		}
+		FGTAMeshHelper::AddStarfieldMesh(this, NightSkyRoot, BrightPos, BrightRad, StarBrightMat, TEXT("StarfieldBright"));
+		FGTAMeshHelper::AddStarfieldMesh(this, NightSkyRoot, WarmPos,   WarmRad,   StarWarmMat,   TEXT("StarfieldWarm"));
+
 		NightSkyRoot->SetVisibility(false, true);
 		bNightSkyVisible = false;
 	}
@@ -249,6 +267,8 @@ void ASanPatinaWorldBuilder::ApplyZoneAtmosphere(const FString& ZoneName)
 		HeightFog->SetActorLocation(bIsSanctuary ? FVector(0.0f, -48000.0f, 200.0f) : FVector(0.0f, 0.0f, 200.0f));
 	}
 	LastAppliedNightAlpha = -1.0f;
+	LastSunUpdateHour = -999.0f;
+	LastSkyRecaptureHour = -999.0f;
 	if (const UWorld* World = GetWorld())
 	{
 		if (const AGTAGameState* GS = World->GetGameState<AGTAGameState>())
@@ -267,6 +287,14 @@ void ASanPatinaWorldBuilder::UpdateDayNightCycle(float TimeOfDayHours, float Nig
 
 	const bool bIsSanctuary = ZoneName.Equals(TEXT("SANCTUARY"), ESearchCase::IgnoreCase);
 	const float H = FMath::Fmod(FMath::Max(0.0f, TimeOfDayHours), 24.0f);
+
+	// Throttle atmosphere & sun shadow updates so we don't dirty DirectionalLight/SkyAtmosphere GPU state 120x/sec
+	const float HourDelta = FMath::Min(FMath::Abs(H - LastSunUpdateHour), 24.0f - FMath::Abs(H - LastSunUpdateHour));
+	if (LastSunUpdateHour >= 0.0f && HourDelta < 0.012f && FMath::Abs(NightAlpha - LastAppliedNightAlpha) < 0.015f)
+	{
+		return;
+	}
+	LastSunUpdateHour = H;
 
 	// Smooth 24-hour solar arc: 6:00 AM sunrise (0 deg), 12:00 PM noon (+68 deg), 6:00 PM sunset (0 deg), midnight (-68 deg)
 	const float SunAngleRad = ((H - 6.0f) / 24.0f) * TWO_PI;
@@ -324,6 +352,14 @@ void ASanPatinaWorldBuilder::UpdateDayNightCycle(float TimeOfDayHours, float Nig
 			const FLinearColor BaseCol = FMath::Lerp(DaySky, DuskSky, SunsetGlow * 0.75f);
 			SkyComp->SetLightColor(FMath::Lerp(BaseCol, NightSky, NightAlpha));
 			SkyComp->SetIntensity(FMath::Lerp(bIsSanctuary ? 1.28f : 1.18f, 0.56f, NightAlpha));
+
+			// Refresh sky cubemap gently once per game hour (or immediately on [N] time-skip) — zero per-frame stall!
+			const float RecaptureDelta = FMath::Min(FMath::Abs(H - LastSkyRecaptureHour), 24.0f - FMath::Abs(H - LastSkyRecaptureHour));
+			if (LastSkyRecaptureHour < 0.0f || RecaptureDelta >= 1.0f)
+			{
+				LastSkyRecaptureHour = H;
+				SkyComp->RecaptureSky();
+			}
 		}
 	}
 
@@ -579,6 +615,7 @@ void ASanPatinaWorldBuilder::BuildDistrict1_Homestead()
 		PorchLight->SetLightColor(FLinearColor(1.0f, 0.80f, 0.45f));
 		PorchLight->SetIntensity(0.0f);
 		PorchLight->SetAttenuationRadius(2400.0f);
+		PorchLight->SetCastShadows(false);
 		PorchLight->SetRelativeLocation(HousePos + FVector(840.0f, 0.0f, 355.0f));
 		PorchLight->SetupAttachment(WorldRoot);
 		PorchLight->RegisterComponent();
@@ -792,6 +829,7 @@ void ASanPatinaWorldBuilder::BuildDistrict2_OldTownMaplewood()
 		ShopLight->SetLightColor(FLinearColor(1.0f, 0.82f, 0.44f));
 		ShopLight->SetIntensity(12000.0f);
 		ShopLight->SetAttenuationRadius(2400.0f);
+		ShopLight->SetCastShadows(false);
 		ShopLight->SetRelativeLocation(ShopPos + FVector(0.0f, -920.0f, 420.0f));
 		ShopLight->SetupAttachment(WorldRoot);
 		ShopLight->RegisterComponent();
@@ -820,6 +858,7 @@ void ASanPatinaWorldBuilder::BuildDistrict2_OldTownMaplewood()
 		SprayLight->SetLightColor(FLinearColor(0.22f, 0.96f, 0.94f));
 		SprayLight->SetIntensity(14000.0f);
 		SprayLight->SetAttenuationRadius(2200.0f);
+		SprayLight->SetCastShadows(false);
 		SprayLight->SetRelativeLocation(SprayPos + FVector(0.0f, 0.0f, 460.0f));
 		SprayLight->SetupAttachment(WorldRoot);
 		SprayLight->RegisterComponent();
@@ -1129,6 +1168,7 @@ void ASanPatinaWorldBuilder::BuildDistrict4_BaysideBoardwalk()
 		BeaconLight->SetLightColor(FLinearColor(1.0f, 0.88f, 0.48f));
 		BeaconLight->SetIntensity(85000.0f);
 		BeaconLight->SetAttenuationRadius(12000.0f);
+		BeaconLight->SetCastShadows(false);
 		BeaconLight->SetRelativeLocation(LHPos + FVector(0.0f, 0.0f, CurZ + 180.0f));
 		BeaconLight->SetupAttachment(WorldRoot);
 		BeaconLight->RegisterComponent();
@@ -1316,6 +1356,7 @@ void ASanPatinaWorldBuilder::BuildDistrict5_CavernAndSanctuary()
 		HearthLight->SetLightColor(FLinearColor(1.0f, 0.64f, 0.24f));
 		HearthLight->SetIntensity(16000.0f);
 		HearthLight->SetAttenuationRadius(3200.0f);
+		HearthLight->SetCastShadows(false);
 		HearthLight->SetRelativeLocation(SancOrigin + FVector(0.0f, 0.0f, 190.0f));
 		HearthLight->SetupAttachment(WorldRoot);
 		HearthLight->RegisterComponent();
@@ -1464,8 +1505,12 @@ void ASanPatinaWorldBuilder::BuildLushMeadowGrassAndGroves()
 	auto AddMeadowZone = [&](const FVector& Center, float HalfX, float HalfY, int32 Density, int32 Seed, bool bAddFlowers)
 	{
 		// Subtle multi-tone ground turf variation disc underneath the 3D grass blades (breaks up flat valley floor!)
-		FGTAMeshHelper::AddCylinder(this, WorldRoot, FMath::Max(HalfX, HalfY) * 0.92f, 2.2f,
-			Center + FVector(0.0f, 0.0f, 0.5f), FRotator::ZeroRotator, (Seed % 2 == 0) ? CloverTurfMat : SunlitTurfMat);
+		if (UStaticMeshComponent* TurfDisc = FGTAMeshHelper::AddCylinder(this, WorldRoot, FMath::Max(HalfX, HalfY) * 0.92f, 2.2f,
+			Center + FVector(0.0f, 0.0f, 0.5f), FRotator::ZeroRotator, (Seed % 2 == 0) ? CloverTurfMat : SunlitTurfMat))
+		{
+			TurfDisc->SetCastShadow(false);
+			TurfDisc->bAffectDistanceFieldLighting = false;
+		}
 
 		// 3 layered shades of curved 3D grass blades batched into just 3 fast draw calls!
 		FGTAMeshHelper::AddGrassPatchMesh(this, WorldRoot, HalfX, HalfY, Density, 5, 22.0f, 44.0f, Seed,       Center, GrassDeepMat);
@@ -1641,7 +1686,10 @@ void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Sca
 			{ MidLimb,                                      11.0f * Scale, 10.5f * Scale, 0.0f, 0.0f, 0.8f * Scale, 4.0f, 1.0f },
 			{ TipLimb,                                       5.5f * Scale,  5.0f * Scale, 0.0f, 0.0f, 0.4f * Scale, 4.0f, 2.0f }
 		};
-		FGTAMeshHelper::AddSculptedTube(this, WorldRoot, LimbRings, 8, Location, (b % 2 == 0) ? BarkMat : BarkDarkMat, true);
+		if (UProceduralMeshComponent* LimbPMC = FGTAMeshHelper::AddSculptedTube(this, WorldRoot, LimbRings, 8, Location, (b % 2 == 0) ? BarkMat : BarkDarkMat, true))
+		{
+			LimbPMC->SetCastShadow(false);
+		}
 
 		// Populate multi-layered ruffled leaf clusters along each branch!
 		DeepCenters.Add(MidLimb + FVector(0.0f, 0.0f, 18.0f * Scale));
@@ -1663,7 +1711,10 @@ void ASanPatinaWorldBuilder::AddDeciduousTree(const FVector& Location, float Sca
 	// 3. Batch all 22 ruffled leaf clusters into 3 super-fast Lumen-lit foliage meshes!
 	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, DeepCenters, DeepRadii, Seed + 11, Location, LeafDeepMat);
 	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, MidCenters,  MidRadii,  Seed + 37, Location, LeafMidMat);
-	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, SunCenters,  SunRadii,  Seed + 73, Location, LeafSunMat);
+	if (UProceduralMeshComponent* SunCanopy = FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, SunCenters, SunRadii, Seed + 73, Location, LeafSunMat))
+	{
+		SunCanopy->SetCastShadow(false);
+	}
 }
 
 void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
@@ -1698,12 +1749,18 @@ void ASanPatinaWorldBuilder::AddPineTree(const FVector& Location, float Scale)
 	for (int32 i = 0; i < Tiers.Num(); ++i)
 	{
 		const FPineTierDef& T = Tiers[i];
-		FGTAMeshHelper::AddPineBoughTier(
+		if (UProceduralMeshComponent* TierPMC = FGTAMeshHelper::AddPineBoughTier(
 			this, WorldRoot,
 			T.BotR * Scale, T.TopR * Scale, T.H * Scale,
 			T.Boughs, T.Droop * Scale, Seed + i * 19,
 			Location + FVector(0.0f, 0.0f, T.BaseZ * Scale),
-			T.bSunlit ? PineSunMat : PineDeepMat);
+			T.bSunlit ? PineSunMat : PineDeepMat))
+		{
+			if (i % 2 == 1)
+			{
+				TierPMC->SetCastShadow(false);
+			}
+		}
 	}
 }
 
@@ -1781,7 +1838,10 @@ void ASanPatinaWorldBuilder::AddShrubCluster(const FVector& Location, float Scal
 	}
 
 	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, BaseCenters, BaseRadii, Seed + 5,  Location, BaseMat);
-	FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, TopCenters,  TopRadii,  Seed + 23, Location, TopMat);
+	if (UProceduralMeshComponent* TopShrub = FGTAMeshHelper::AddBatchedFoliageCanopy(this, WorldRoot, TopCenters, TopRadii, Seed + 23, Location, TopMat))
+	{
+		TopShrub->SetCastShadow(false);
+	}
 }
 
 void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg, bool bWithPointLight)
@@ -1805,6 +1865,7 @@ void ASanPatinaWorldBuilder::AddStreetLamp(const FVector& Location, float YawDeg
 			LampLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.50f));
 			LampLight->SetIntensity(0.0f);
 			LampLight->SetAttenuationRadius(2400.0f);
+			LampLight->SetCastShadows(false);
 			LampLight->SetRelativeLocation(GlobePos - FVector(0.0f, 0.0f, 35.0f));
 			LampLight->SetupAttachment(WorldRoot);
 			LampLight->RegisterComponent();
@@ -1871,6 +1932,7 @@ void ASanPatinaWorldBuilder::AddCrystalCluster(const FVector& Location, const FL
 			CrystalLight->SetLightColor(GlowColor);
 			CrystalLight->SetIntensity(14500.0f * Scale);
 			CrystalLight->SetAttenuationRadius(2600.0f * Scale);
+			CrystalLight->SetCastShadows(false);
 			CrystalLight->SetRelativeLocation(Location + FVector(0.0f, 0.0f, 150.0f * Scale));
 			CrystalLight->SetupAttachment(WorldRoot);
 			CrystalLight->RegisterComponent();
@@ -1893,6 +1955,7 @@ void ASanPatinaWorldBuilder::AddTorchSconce(const FVector& Location, bool bAddLi
 			TorchLight->SetLightColor(FLinearColor(1.0f, 0.66f, 0.24f));
 			TorchLight->SetIntensity(11000.0f);
 			TorchLight->SetAttenuationRadius(2200.0f);
+			TorchLight->SetCastShadows(false);
 			TorchLight->SetRelativeLocation(Location + FVector(0.0f, 0.0f, 260.0f));
 			TorchLight->SetupAttachment(WorldRoot);
 			TorchLight->RegisterComponent();

@@ -46,6 +46,7 @@ AHOAPatrolCart::AHOAPatrolCart()
 	BeaconLight->SetLightColor(FLinearColor(1.0f, 0.66f, 0.08f));
 	BeaconLight->SetIntensity(3500.0f);
 	BeaconLight->SetAttenuationRadius(1100.0f);
+	BeaconLight->SetCastShadows(false);
 	BeaconLight->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
 	BeaconLight->SetupAttachment(LightbarPivot);
 
